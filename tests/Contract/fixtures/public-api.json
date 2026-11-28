@@ -72,8 +72,18 @@
             "parameter": "public function parameter(string $id, string $name, mixed $value): Kaly\\Di\\Definitions",
             "parameters": "public function parameters(string $id, mixed ...$params): Kaly\\Di\\Definitions",
             "parametersFor": "public function parametersFor(string $id): array // @return array<string,mixed>",
+            "parametersFromEnv": "public function parametersFromEnv(string $class, string $prefix, ?array $env = null): Kaly\\Di\\Definitions // @param class-string $class; @param array<string, string|null>|null $env",
             "rebind": "public function rebind(string $id, object|string $value, object|string|null $expected = null, bool $resetConfiguration = false): Kaly\\Di\\Definitions // @param class-string|object $value; @param class-string|object|null $expected",
             "set": "public function set(string $id, object|string $value): Kaly\\Di\\Definitions // @param class-string|object $value"
+        }
+    },
+    "Kaly\\Di\\EnvParameters": {
+        "kind": "class",
+        "modifiers": [
+            "final"
+        ],
+        "methods": {
+            "map": "public static function map(string $class, string $prefix, ?array $env = null): array // @param class-string $class; @param array<string, string|null>|null $env; @return array<string, string|int|float|bool|null>"
         }
     },
     "Kaly\\Di\\Injector": {

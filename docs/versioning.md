@@ -28,9 +28,10 @@ verify a contract.
 - `Injector` (final): the constructor, `invoke()`, `make()`.
 - `Definitions` (final): configuration — `create()`, the constructor,
   `set()`, `bind()`, `bindConvention()`, `alias()`, `parameter()`,
-  `parameters()`, `callback()`, `rebind()`, `merge()`, `lock()`,
-  `isLocked()`, `createContainer()`; and the read API — `has()`, `get()`,
-  `getAliases()`, `parametersFor()`, `callbacksFor()`.
+  `parameters()`, `parametersFromEnv()`, `callback()`, `rebind()`, `merge()`,
+  `lock()`, `isLocked()`, `createContainer()`; and the read API — `has()`,
+  `get()`, `getAliases()`, `parametersFor()`, `callbacksFor()`.
+- `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypeName()`,
   `getParameterClass()`, `getClassName()`, `getShortClassName()`,
   `getClassNamespace()`.
@@ -47,6 +48,13 @@ semantics, id normalization, the resolution precedence, the sharing model
 `NotFoundExceptionInterface` only for the requested id, every other failure
 normalized by `get()` (see [architecture](./architecture.md)).
 
+Environment mapping is a behavioral contract too: the explicit prefix and the
+camelCase-to-UPPER_SNAKE_CASE conversion, the strict `string`/`int`/`float`/
+`bool` conversions, the distinction between absent, empty and explicit null,
+the source precedence (`$_ENV` over `getenv()`, an explicit array as the only
+source), and the fact that only present variables are mapped. It runs during
+composition; resolution never reads the environment.
+
 ## Not promised
 
 - No subclassing: `Container`, `Definitions` and `Injector` are final.
@@ -54,6 +62,11 @@ normalized by `get()` (see [architecture](./architecture.md)).
 - No compiled container, no scopes, no ahead-of-time graph validation, no
   autowiring of intersection types: these are design decisions, not pending
   features (see [architecture](./architecture.md)).
+- No environment loading: `EnvParameters` only reads the process environment
+  when an application asks for it, never during resolution. It never parses a
+  `.env` file, reads `$_SERVER`, calls `putenv()` or generates `.env.example`.
+  Arrays, enums, complex unions and per-parameter override maps remain
+  explicit configuration.
 - Everything marked `@internal`: `Parameters`, `ArgumentGuard`, `TypeMatcher`,
   `ReflectionCache`, `DefinitionGuard`, `AliasValidator`, `ConventionRule`,
   and the `Definitions` plumbing (`getValues()`,

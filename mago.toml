@@ -20,6 +20,9 @@ integrations = ["phpunit"]
 ambiguous-function-call = { enabled = false }
 literal-named-argument = { enabled = false }
 assert-description = { enabled = false }
+# Tests deliberately use dummy environment names and values (STRIPE_API_KEY...);
+# the heuristic flags every key containing "KEY", which is noise for a library.
+no-literal-password = { enabled = false }
 assertion-style = { style = "this" }
 strict-assertions = { enabled = false }
 single-class-per-file = { enabled = false }

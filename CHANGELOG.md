@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+- **Added:** `Definitions::parametersFromEnv()` and `EnvParameters::map()`
+  derive constructor parameters from environment variables by an explicit
+  prefix and a camelCase-to-UPPER_SNAKE_CASE convention. Only present variables
+  are mapped, conversions are strict, and the mapping runs during composition.
+  See [UPGRADE.md](UPGRADE.md) and `docs/configuration.md`.
 - **Breaking:** remove provenance labels from `set()`, `bind()`,
   `bindConvention()` and `rebind()`, and remove `sourceFor()`. Applications that
   assemble definitions can report their own origins, as Kaly does for modules.

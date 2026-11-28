@@ -548,6 +548,30 @@ final class Definitions
     }
 
     /**
+     * Register constructor parameters read from environment variables.
+     *
+     * The convention is explicit: `$prefix` is required, and each parameter
+     * name becomes UPPER_SNAKE_CASE. Only variables present in the source are
+     * registered, so constructor defaults and autowiring keep applying to
+     * everything else. The whole mapping runs before anything is written: an
+     * invalid variable leaves this collection untouched.
+     *
+     * @param class-string $class Concrete class whose constructor receives the values
+     * @param array<string, string|null>|null $env Explicit source; null reads the process environment
+     * @throws DefinitionException
+     */
+    public function parametersFromEnv(string $class, string $prefix, #[\SensitiveParameter] ?array $env = null): self
+    {
+        $this->assertNotLocked();
+        DefinitionGuard::assertNotAlias($this->aliases, self::writableId($class));
+
+        foreach (EnvParameters::map($class, $prefix, $env) as $name => $value) {
+            $this->parameter($class, $name, $value);
+        }
+        return $this;
+    }
+
+    /**
      * Retrieve parameters for an entry
      *
      * @return array<string,mixed>

@@ -7,7 +7,6 @@ namespace Kaly\Di;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
-use ReflectionUnionType;
 
 /**
  * Maps constructor parameters to environment variables by naming convention.
@@ -121,37 +120,19 @@ final class EnvParameters
     /**
      * The supported scalar type of a parameter, plus whether it accepts null.
      *
-     * A nullable scalar is either a named type with `allowsNull()` or a union
-     * of exactly one supported scalar and `null`. Every other type is not
-     * owned by the mapper.
+     * PHP exposes `T|null` as a nullable named type, so a real union is never
+     * owned by the mapper: it means several possible types, not one scalar
+     * that happens to accept null.
      *
      * @return array{type: ReflectionNamedType, nullable: bool}|null
      */
     private static function scalarType(ReflectionParameter $parameter): ?array
     {
         $type = $parameter->getType();
-        if ($type instanceof ReflectionNamedType) {
-            return self::isScalar($type) ? ['type' => $type, 'nullable' => $type->allowsNull()] : null;
-        }
-        if (!$type instanceof ReflectionUnionType) {
+        if (!$type instanceof ReflectionNamedType || !self::isScalar($type)) {
             return null;
         }
-        $scalar = null;
-        $nullable = false;
-        foreach ($type->getTypes() as $member) {
-            if (!$member instanceof ReflectionNamedType) {
-                return null;
-            }
-            if ($member->isBuiltin() && $member->getName() === 'null') {
-                $nullable = true;
-                continue;
-            }
-            if ($scalar !== null || !self::isScalar($member)) {
-                return null;
-            }
-            $scalar = $member;
-        }
-        return $scalar !== null && $nullable ? ['type' => $scalar, 'nullable' => true] : null;
+        return ['type' => $type, 'nullable' => $type->allowsNull()];
     }
 
     private static function isScalar(ReflectionNamedType $type): bool

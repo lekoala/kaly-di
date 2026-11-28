@@ -11,9 +11,12 @@ use Kaly\Tests\Mocks\Env\EnvByRef;
 use Kaly\Tests\Mocks\Env\EnvCollision;
 use Kaly\Tests\Mocks\Env\EnvConfig;
 use Kaly\Tests\Mocks\Env\EnvInterface;
+use Kaly\Tests\Mocks\Env\EnvMixedOrder;
+use Kaly\Tests\Mocks\Env\EnvMixedSkip;
 use Kaly\Tests\Mocks\Env\EnvNaming;
 use Kaly\Tests\Mocks\Env\EnvNoConstructor;
 use Kaly\Tests\Mocks\Env\EnvNonConvertible;
+use Kaly\Tests\Mocks\Env\EnvUnionNullable;
 use Kaly\Tests\Mocks\Env\EnvUnsupported;
 use Kaly\Tests\Mocks\Env\EnvVariadic;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -89,6 +92,8 @@ class EnvParametersTest extends TestCase
                 'HTTP_OAUTH2_TOKEN' => 'c',
                 'HTTP_URL_VALUE' => 'd',
                 'HTTP_API_KEY' => 'e',
+                'HTTP_API_ID' => 'f',
+                'HTTP_XML_ID' => 'g',
             ],
             'HTTP',
             EnvNaming::class,
@@ -100,6 +105,8 @@ class EnvParametersTest extends TestCase
                 'base64Encode' => 'b',
                 'oauth2Token' => 'c',
                 'urlValue' => 'd',
+                'apiId' => 'f',
+                'XMLId' => 'g',
                 'api_key' => 'e',
             ],
             $mapped,
@@ -227,12 +234,13 @@ class EnvParametersTest extends TestCase
 
     public function testPrefixIsNormalised(): void
     {
-        $mapped = $this->map([
+        $env = [
             'STRIPE_API_KEY' => 'key',
             'STRIPE_API_URL' => 'url',
-        ], 'stripe_');
+        ];
 
-        $this->assertSame(['apiKey' => 'key', 'apiURL' => 'url'], $mapped);
+        $this->assertSame(['apiKey' => 'key', 'apiURL' => 'url'], $this->map($env, '  stripe  '));
+        $this->assertSame(['apiKey' => 'key', 'apiURL' => 'url'], $this->map($env, 'stripe_'));
     }
 
     public function testInvalidPrefixesAreRejected(): void
@@ -275,9 +283,39 @@ class EnvParametersTest extends TestCase
         $this->assertSame([], $mapped);
     }
 
+    public function testUnionNullableScalarsAreSupported(): void
+    {
+        $mapped = EnvParameters::map(EnvUnionNullable::class, 'APP', [
+            'APP_VALUE' => 'x',
+            'APP_COUNT' => '2',
+            'APP_ENABLED' => 'false',
+        ]);
+        $this->assertSame(['value' => 'x', 'count' => 2, 'enabled' => false], $mapped);
+
+        $nulls = EnvParameters::map(EnvUnionNullable::class, 'APP', [
+            'APP_VALUE' => null,
+            'APP_COUNT' => null,
+            'APP_ENABLED' => null,
+        ]);
+        $this->assertSame(['value' => null, 'count' => null, 'enabled' => null], $nulls);
+    }
+
+    public function testIgnoredParametersDoNotStopTheScan(): void
+    {
+        $mapped = EnvParameters::map(EnvMixedOrder::class, 'APP', [
+            'APP_MAPPED' => 'value',
+            'APP_NAME' => 'name',
+        ]);
+
+        $this->assertSame(['mapped' => 'value', 'name' => 'name'], $mapped);
+    }
+
     public function testByReferenceParametersAreIgnored(): void
     {
         $this->assertSame([], EnvParameters::map(EnvByRef::class, 'APP', ['APP_REFERENCE' => 'x']));
+        $this->assertSame(['mapped' => 'value'], EnvParameters::map(EnvMixedSkip::class, 'APP', [
+            'APP_MAPPED' => 'value',
+        ]));
     }
 
     public function testVariadicParametersAreIgnored(): void

@@ -7,6 +7,6 @@ namespace Kaly\Tests\Mocks\Env;
 final class EnvNonConvertible
 {
     public function __construct(
-        public string $café,
+        public string $caféName,
     ) {}
 }

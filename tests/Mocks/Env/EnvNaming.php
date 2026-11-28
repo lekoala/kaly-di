@@ -12,6 +12,8 @@ final class EnvNaming
         #[\SensitiveParameter]
         public string $oauth2Token = '',
         public string $urlValue = '',
+        public string $apiId = '',
+        public string $XMLId = '',
         #[\SensitiveParameter]
         public string $api_key = '',
     ) {}

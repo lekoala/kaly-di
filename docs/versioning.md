@@ -81,6 +81,6 @@ composition; resolution never reads the environment.
 | PHP | `^8.3` |
 | `psr/container` | `^1.1.2 \| ^2.0.2` |
 
-CI runs the suite on PHP 8.3, 8.4 and 8.5, with the lowest supported
+CI runs the suite on PHP 8.3, 8.4, 8.5 and 8.6, with the lowest supported
 dependencies on 8.3, in both assertion modes (`zend.assertions=1` and `-1`):
 production behavior must never depend on assertions.

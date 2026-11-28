@@ -45,6 +45,26 @@
             "infection/extension-installer": true
         }
     },
+    "archive": {
+        "exclude": [
+            "/.github",
+            "/docs",
+            "/tests",
+            "/tools",
+            "/.editorconfig",
+            "/.gitattributes",
+            "/.gitignore",
+            "/.tmp",
+            "/.phpunit.cache",
+            "/.DS_Store",
+            "/infection.json5",
+            "/mago.toml",
+            "/phpstan.neon",
+            "/phpunit.xml.dist",
+            "/composer.lock",
+            "/vendor"
+        ]
+    },
     "scripts": {
         "test": [
             "@phpunit",

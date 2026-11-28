@@ -354,6 +354,37 @@ Kaly DI intentionally avoids "magic" attributes. This keeps domain code complete
 decoupled from the DI infrastructure. All wiring is done in PHP code, which is easier
 to debug, refactor, and type-check.
 
+An attribute describes a property of the class; a binding describes how the
+application assembles its components. `#[BindTo(PaymentGateway::class)]` on two
+implementations is immediately contradictory, and resolving that contradiction
+requires priorities, profiles or overrides — a second `Definitions` in
+disguise. Naming conventions answer the repetitive part without moving
+composition decisions into the classes, and explicit configuration keeps every
+exception.
+
+This is a design decision, not a pending feature: no attribute scan, no
+build-time code generation and no generated container are planned for 1.x.
+
+### Environment Parameter Conventions
+
+`EnvParameters` maps constructor parameters to environment variables. It is a
+composition helper, not a resolver feature:
+
+- the mapper is pure when given an explicit array; `$_ENV` and `getenv()` are
+  read only when the source is omitted;
+- it runs at composition and registers ordinary parameters, so the resolution
+  rules, the sharing model and the exception hierarchy are unchanged;
+- it never loads a `.env` file, reads `$_SERVER`, calls `putenv()` or keeps the
+  environment around;
+- conversions are strict and canonical. The mapper validates the
+  representation of the configuration, not its business validity: an empty API
+  key is a valid string, and the service enforces its own invariants.
+
+The naming convention and the conversion table are behavioral contracts; see
+[Configuration](./configuration.md). The mapper ignores what it does not own
+(objects, arrays, enums, complex unions) and fails explicitly on what it owns
+but cannot honour (invalid values, colliding names, bad prefixes).
+
 ### Configuration Errors and Assertions
 
 Kaly DI separates two kinds of checks:

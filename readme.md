@@ -19,6 +19,7 @@ container itself.
 - **PSR-11 Compliance:** interoperable with PHP standards.
 - **No Attributes, No Magic:** plain PHP configuration, no attributes or compilation.
 - **Strongly Typed Definitions:** define dependencies in PHP for full IDE support.
+- **Conventions, then explicit composition:** `bindConvention()` derives implementations, `parametersFromEnv()` derives scalar configuration; `bind()` and `parameters()` express every exception.
 - **Fail-fast composition:** duplicate service definitions are rejected; intentional overrides use `rebind()`.
 - **Predictable errors:** configuration invariants throw `DefinitionException`; development-only checks use `assert()`.
 - **Autowiring:** concrete user classes are resolved automatically; bind interfaces when needed. Internal PHP classes (`PDO`, `DateTimeImmutable`...) are never autowired: define them.
@@ -65,6 +66,22 @@ $injector->make(Foo::class);   // fresh concrete instance, independent of Defini
 - `Container::get()` resolves configured container entries (definitions, bindings, objects, factories). Entries are shared: two calls with the same id return the same object.
 - `Injector::make()` instantiates a concrete class independently of container definitions. It uses PSR-11 only to resolve the object dependencies of that class. An interface or abstract class cannot be built with `make()`.
 
+## Resolution order
+
+1. **Explicit configuration** — `set()`, `bind()`, `parameters()`, `alias()`.
+2. **Conventions** — `bindConvention()` for implementations, `parametersFromEnv()` for values.
+3. **Autowiring** — a concrete class resolves its object dependencies by type.
+4. **Fail explicitly** — an ambiguous or missing dependency is an error, never a guess.
+
+> **Conventions over annotations, explicit configuration over magic.**
+
+| Primitive | Question it answers |
+| --- | --- |
+| `bind()` | Which implementation? |
+| `bindConvention()` | Which implementation, by rule? |
+| `parameters()` | Which values? |
+| `parametersFromEnv()` | Which values, by rule? |
+
 ## Autowire objects; configure values
 
 Object dependencies are resolved by type. Scalar configuration is provided
@@ -80,9 +97,27 @@ $logger = $container->get(LoggerInterface::class);
 $writer = $container->get(LogWriter::class);
 ```
 
-Read the environment at boot, convert it to plain PHP values, then forget it
-came from the environment. See
-[**Configuration**](./docs/configuration.md) for the full migration guide.
+Values that follow a naming convention can be derived instead of listed:
+
+```php
+$definitions = Definitions::create()
+    ->bind(LoggerInterface::class, FileLogger::class, ['path' => '/var/log/app.log'])
+    ->parametersFromEnv(StripeConfig::class, 'STRIPE');
+
+// STRIPE_SECRET_KEY, STRIPE_API_URL, STRIPE_TIMEOUT... fill the constructor.
+// Absent variables are omitted, so constructor defaults still apply.
+```
+
+Explicit configuration stays available for every exception:
+
+```php
+$definitions
+    ->parametersFromEnv(StripeConfig::class, 'STRIPE')
+    ->parameter(StripeConfig::class, 'secretKey', $vaultKey);
+```
+
+The environment is read at composition, never during resolution. See
+[**Configuration**](./docs/configuration.md) for the full contract.
 
 > [!WARNING]
 > Autowiring lets `get()` and `make()` instantiate any loadable concrete class.
@@ -95,7 +130,7 @@ Detailed guides are available in the `docs/` directory:
 
 - [**Definitions**](./docs/definitions.md): bindings, parameters, callbacks and merging.
 - [**Injector**](./docs/injector.md): building fresh instances and invoking callables.
-- [**Configuration**](./docs/configuration.md): scalar values, environment and migration without attributes.
+- [**Configuration**](./docs/configuration.md): environment conventions, strict conversions and manual escape hatches.
 - [**Async**](./docs/async.md): synchronous resolution, shared services and long-lived processes.
 - [**Architecture**](./docs/architecture.md): design decisions and the PSR-11 boundary.
 - [**Versioning**](./docs/versioning.md): the promised API, `@internal` plumbing and support policy.

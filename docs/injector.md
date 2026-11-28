@@ -55,6 +55,34 @@ $injector->make(MyService::class, apiKey: 'explicit');
 $container->get(MyService::class);
 ```
 
+### Fresh instances with reusable configuration
+
+When a fresh object also needs the same configuration as a shared one, keep the
+lifecycle decision in the application instead of adding a new container mode: a
+small factory is autowirable and reusable.
+
+```php
+final readonly class ReportFactory
+{
+    public function __construct(
+        private ReportRepository $repository,
+        private ReportConfig $config,
+    ) {}
+
+    public function create(): Report
+    {
+        return new Report(
+            $this->repository,
+            $this->config->format,
+        );
+    }
+}
+```
+
+The factory itself is built by `get()` (shared and configured), while every
+`create()` call returns a fresh `Report`. Passing explicit named arguments to
+`make()` remains the shorter path for one-off values.
+
 ## The Injector Is Not a Recursive Autowirer
 
 `make()` performs **fresh root instantiation**, not an independent recursive object

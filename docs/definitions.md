@@ -200,6 +200,15 @@ $definitions
     ->parameters(MyClass::class, debug: true, retries: 3);
 ```
 
+When the values follow an environment naming convention, derive them instead
+of listing them: `parametersFromEnv()` maps the constructor parameters to
+`PREFIX_PARAMETER_NAME` variables and validates the conversions. See
+[Configuration](./configuration.md#derive-parameters-from-the-environment).
+
+```php
+$definitions->parametersFromEnv(MyClass::class, 'APP');
+```
+
 When an id is bound to a class, parameters can be declared for either the id or the
 concrete class. The id takes precedence. Pass the named values directly to
 `bind()` when they belong to that binding. A later `parameters()` or

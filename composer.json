@@ -50,7 +50,8 @@
             "@phpunit",
             "@phpstan",
             "@mago:lint",
-            "@mago:format"
+            "@mago:format",
+            "@api:check"
         ],
         "phpunit": "@php -d zend.assertions=1 vendor/bin/phpunit",
         "phpunit:prod": "@php -d zend.assertions=-1 vendor/bin/phpunit",
@@ -58,7 +59,9 @@
         "phpstan": "phpstan analyse src --memory-limit=-1",
         "mago:lint": "mago lint --minimum-report-level warning src tests",
         "mago:format": "mago fmt --check",
-        "fmt": "mago fmt"
+        "fmt": "mago fmt",
+        "api:dump": "@php tools/public-api.php --dump",
+        "api:check": "@php tools/public-api.php"
     },
     "prefer-stable": true
 }

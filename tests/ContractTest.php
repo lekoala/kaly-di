@@ -14,6 +14,7 @@ use Kaly\Di\ReferenceNotFoundException;
 use Kaly\Di\UnresolvableParameterException;
 use Kaly\Tests\Mocks\TestAlternativeObject;
 use Kaly\Tests\Mocks\TestAmbiguousArg;
+use Kaly\Tests\Mocks\TestAmbiguousDefaultArg;
 use Kaly\Tests\Mocks\TestContainerAware;
 use Kaly\Tests\Mocks\TestInterface;
 use Kaly\Tests\Mocks\TestNestedLeaf;
@@ -162,6 +163,27 @@ class ContractTest extends TestCase
         $this->assertInstanceOf(TestObject::class, $byId);
         $this->assertInstanceOf(TestObject::class, $byClass);
         $this->assertNotSame($byId, $byClass);
+    }
+
+    /**
+     * bind() maps an id to a class name and builds that class; it never
+     * delegates to a factory registered for the concrete class. This is the
+     * documented pitfall: use alias() when the factory should be shared.
+     */
+    public function testBindDoesNotUseTheFactoryRegisteredForTheConcreteClass(): void
+    {
+        $calls = 0;
+        $di = new Container(Definitions::create()->set(TestObject::class, function () use (&$calls): TestObject {
+            $calls++;
+            return new TestObject();
+        })->bind(TestInterface::class, TestObject::class));
+
+        $byInterface = $di->get(TestInterface::class);
+        $this->assertSame(0, $calls, 'The binding must build the class itself');
+
+        $byClass = $di->get(TestObject::class);
+        $this->assertSame(1, $calls, 'Only the concrete id uses the factory');
+        $this->assertNotSame($byInterface, $byClass);
     }
 
     public function testDefinitionsCannotBeAccidentallyOverridden(): void
@@ -335,6 +357,19 @@ class ContractTest extends TestCase
             $this->assertStringContainsString('`' . TestObjectB::class . '`', $chain);
             $this->assertStringContainsString('Provide an explicit argument', $chain);
         }
+    }
+
+    /**
+     * A default value never disambiguates a union: two available candidates
+     * stay a composition error, exactly like a required union.
+     */
+    public function testAnAmbiguousUnionWithADefaultStillFails(): void
+    {
+        $di = new Container();
+
+        $this->expectException(UnresolvableParameterException::class);
+        $this->expectExceptionMessage('v');
+        $di->get(TestAmbiguousDefaultArg::class);
     }
 
     public function testNestedCircularReferenceReportsTheChain(): void

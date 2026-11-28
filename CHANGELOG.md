@@ -2,13 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.6.0]
 
-- **Added:** `Definitions::parametersFromEnv()` and `EnvParameters::map()`
-  derive constructor parameters from environment variables by an explicit
-  prefix and a camelCase-to-UPPER_SNAKE_CASE convention. Only present variables
-  are mapped, conversions are strict, and the mapping runs during composition.
-  See [UPGRADE.md](UPGRADE.md) and `docs/configuration.md`.
+### Added
+
+- `Definitions::parametersFromEnv()` and `EnvParameters::map()` derive
+  constructor parameters from environment variables by an explicit prefix and
+  a camelCase-to-UPPER_SNAKE_CASE convention. Only present variables are
+  mapped, conversions are strict, and the mapping runs during composition.
+  See [UPGRADE.md](UPGRADE.md) and [Configuration](docs/configuration.md).
+
+### Changed
+
 - **Breaking:** remove provenance labels from `set()`, `bind()`,
   `bindConvention()` and `rebind()`, and remove `sourceFor()`. Applications that
   assemble definitions can report their own origins, as Kaly does for modules.
@@ -17,6 +22,13 @@ All notable changes to this project are documented in this file.
 - `rebind(resetConfiguration: true)` clears the replaced id's constructor
   parameters and callbacks when the replacement succeeds. By default,
   `rebind()` retains them. See [UPGRADE.md](UPGRADE.md).
+
+### Development
+
+- The public API signatures, including the contractual PHPDoc generics, are
+  committed as a snapshot and checked in CI.
+- Mutation testing is run before the release; surviving mutants are reviewed
+  rather than gated by an arbitrary score.
 
 ## [0.5.0]
 

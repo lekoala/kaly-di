@@ -178,10 +178,10 @@ final class EnvParameters
                 }
                 continue;
             }
-            if ($current !== '' && ctype_upper($character)) {
+            if ($current !== '' && self::isUpper($character)) {
                 $previous = $current[strlen($current) - 1];
-                $nextIsLower = ($index + 1) < $length && ctype_lower($name[$index + 1]);
-                if (!ctype_upper($previous) || $nextIsLower) {
+                $nextIsLower = ($index + 1) < $length && self::isLower($name[$index + 1]);
+                if (!self::isUpper($previous) || $nextIsLower) {
                     $words[] = $current;
                     $current = '';
                 }
@@ -192,6 +192,16 @@ final class EnvParameters
             $words[] = $current;
         }
         return $words === [] ? null : strtoupper(implode('_', $words));
+    }
+
+    private static function isUpper(string $character): bool
+    {
+        return $character >= 'A' && $character <= 'Z';
+    }
+
+    private static function isLower(string $character): bool
+    {
+        return $character >= 'a' && $character <= 'z';
     }
 
     /**
@@ -225,8 +235,12 @@ final class EnvParameters
      * @param array{type: ReflectionNamedType, nullable: bool} $type
      * @throws DefinitionException
      */
-    private static function convert(string $variable, array $type, ?string $raw): string|int|float|bool|null
-    {
+    private static function convert(
+        string $variable,
+        array $type,
+        #[\SensitiveParameter]
+        ?string $raw,
+    ): string|int|float|bool|null {
         if ($raw === null) {
             if ($type['nullable']) {
                 return null;
@@ -242,7 +256,7 @@ final class EnvParameters
         };
     }
 
-    private static function integer(string $variable, string $raw): int
+    private static function integer(string $variable, #[\SensitiveParameter] string $raw): int
     {
         if (preg_match(self::INT_PATTERN, $raw) !== 1) {
             throw new DefinitionException("Environment variable `{$variable}` must be an integer.");
@@ -254,7 +268,7 @@ final class EnvParameters
         return $value;
     }
 
-    private static function float(string $variable, string $raw): float
+    private static function float(string $variable, #[\SensitiveParameter] string $raw): float
     {
         if (preg_match(self::FLOAT_PATTERN, $raw) !== 1) {
             throw new DefinitionException("Environment variable `{$variable}` must be a finite float.");
@@ -266,7 +280,7 @@ final class EnvParameters
         return $value;
     }
 
-    private static function boolean(string $variable, string $raw): bool
+    private static function boolean(string $variable, #[\SensitiveParameter] string $raw): bool
     {
         return match (strtolower($raw)) {
             'true', '1' => true,

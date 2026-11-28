@@ -402,5 +402,16 @@ class EnvParametersTest extends TestCase
     {
         $map = new \ReflectionMethod(EnvParameters::class, 'map');
         $this->assertNotEmpty($map->getParameters()[2]->getAttributes(SensitiveParameter::class));
+
+        foreach (['convert', 'integer', 'float', 'boolean'] as $method) {
+            $raw = null;
+            foreach ((new \ReflectionMethod(EnvParameters::class, $method))->getParameters() as $parameter) {
+                if ($parameter->getName() === 'raw') {
+                    $raw = $parameter;
+                }
+            }
+            $this->assertNotNull($raw, $method);
+            $this->assertNotEmpty($raw->getAttributes(SensitiveParameter::class), $method);
+        }
     }
 }

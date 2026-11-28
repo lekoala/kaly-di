@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.6.1]
+
+### Fixed
+
+- Environment conversion helpers mark their raw value with
+  `#[SensitiveParameter]`, so an invalid value cannot surface in a PHP
+  exception backtrace.
+- The naming convention no longer depends on `ext-ctype`: ASCII case checks
+  are plain character comparisons. `ext-filter` is now declared in
+  `composer.json`, since integer validation uses it.
+
 ## [0.6.0]
 
 ### Added

@@ -135,6 +135,11 @@ Detailed guides are available in the `docs/` directory:
 - [**Architecture**](./docs/architecture.md): design decisions and the PSR-11 boundary.
 - [**Versioning**](./docs/versioning.md): the promised API, `@internal` plumbing and support policy.
 
+Recipes for common application needs:
+
+- [**Injecting Collections**](./docs/recipes/collections.md): lists and named collections of services with plain parameter factories — no tags, no collection API.
+- [**Using Symfony Components**](./docs/recipes/symfony-components.md): Console, EventDispatcher and Twig composed with Kaly DI, from explicit registration to optional build-time discovery.
+
 ## Reflection Helpers
 
 Pure, dependency-free utilities live in `Kaly\Di\Reflection`:

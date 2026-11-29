@@ -17,7 +17,8 @@ is a composition-time loop, not a container feature.
 Start with the simplest mechanism, no discovery at all.
 
 **Console** — Symfony's `ContainerCommandLoader` accepts any PSR-11 container,
-so commands are resolved lazily through Kaly DI when invoked, never at boot:
+so commands are loaded on demand through Kaly DI instead of being instantiated
+when the `Application` is built:
 
 ```php
 use Psr\Container\ContainerInterface;
@@ -48,6 +49,14 @@ constructor dependencies. `bin/console` is then two lines:
 $container = (require __DIR__ . '/../config/definitions.php')->createContainer();
 $container->get(Application::class)->run();
 ```
+
+"On demand" here means *when the loader is asked for them* — not strictly only
+when executed. `Application::all()`, which `list` uses for its output,
+iterates the loader's names and calls `get()` on each, so a plain
+`ContainerCommandLoader` may instantiate commands when listing them, even
+though they are never instantiated at boot nor to run an unrelated command.
+If listing cost ever matters, Symfony's `LazyCommand` wrappers cover that
+case; for most applications the loader alone is lazy enough.
 
 **EventDispatcher**:
 
@@ -138,6 +147,60 @@ Its contract is deliberately small:
 - invalid PSR-4 mappings and duplicate command names fail explicitly;
 - no implicit scan of `vendor/`.
 
+A complete implementation fits in one small class — this is application code,
+copy and adapt it freely:
+
+```php
+final class Classes
+{
+    /**
+     * @template T of object
+     * @param class-string<T> $type Interface or parent class candidates must implement
+     * @return list<class-string<T>>
+     */
+    public static function discover(string $directory, string $namespace, string $type): array
+    {
+        if (!is_dir($directory)) {
+            throw new RuntimeException(
+                "Invalid PSR-4 mapping: directory `{$directory}` for namespace `{$namespace}` does not exist."
+            );
+        }
+
+        $namespace = trim($namespace, '\\');
+        $base = realpath($directory);
+
+        $files = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base)) as $file) {
+            if ($file->isFile() && $file->getExtension() === 'php') {
+                $files[] = $file->getPathname();
+            }
+        }
+        sort($files); // deterministic results, independent of filesystem order
+
+        $classes = [];
+        foreach ($files as $file) {
+            $relative = substr($file, strlen($base) + 1, -4);
+            $class = $namespace . '\\' . str_replace('/', '\\', $relative);
+
+            if (!class_exists($class)) {
+                throw new RuntimeException(
+                    "Invalid PSR-4 mapping: `{$file}` should declare `{$class}` but the class cannot be loaded."
+                );
+            }
+            if (!is_a($class, $type, true)) {
+                continue;
+            }
+            if (!(new ReflectionClass($class))->isInstantiable()) {
+                continue;
+            }
+            $classes[] = $class;
+        }
+
+        return $classes;
+    }
+}
+```
+
 For console commands, `#[AsCommand]` provides the name; discovery builds the
 `name => class` map `ContainerCommandLoader` expects, failing on duplicates.
 
@@ -190,21 +253,23 @@ return [
 ];
 ```
 
-Mode selection is explicit, and a missing artifact is a deployment error —
-never a silent fallback to scanning:
+Two modes are enough. How the manifest is produced — classmap scan,
+attribute collector, or a combination — is a build detail, not a composition
+mode. Mode selection is explicit, and a missing artifact is a deployment
+error — never a silent fallback to scanning:
 
 ```php
 $discovery = match (getenv('APP_DISCOVERY') ?: 'scan') {
     'scan' => scanModules($modules),
-    'build', 'manifest' => is_file($manifestPath)
+    'manifest' => is_file($manifestPath)
         ? require $manifestPath
         : throw new RuntimeException("Missing discovery manifest: run `composer dump-autoload`."),
     default => throw new RuntimeException('Unknown discovery mode.'),
 };
 ```
 
-Generation hooks into Composer's normal lifecycle — no plugin needed for an
-application:
+Generation can hook into Composer's normal lifecycle — no plugin needed for
+an application:
 
 ```json
 {
@@ -217,8 +282,13 @@ application:
 }
 ```
 
-If the generator is a dev dependency, generate the manifest during the build
-step, before preparing the production install without dev dependencies.
+Treat the hook as optional, not mandatory. It also runs on
+`composer install --no-dev`: if the generator lives in dev dependencies, the
+hook then fails on production installs. An explicit build step —
+`composer discovery:dump` run by your deploy pipeline before the production
+install, with the manifest shipped as a build artifact — is a perfectly
+valid alternative, and the more predictable one for teams that distinguish
+build and install phases.
 
 ## 5. Leveraging Composer
 
@@ -238,9 +308,11 @@ discovery stays in the classmap/manifest camp, which also keeps marker
 interfaces free of artificial `#[Discover]` attributes: the interface already
 expresses the role.
 
-This is **not** container compilation. Only the metadata feeding the
-composition is prebuilt — the container itself stays exactly the same small
-runtime object.
+This is **not** container compilation — compile discovery, not dependency
+injection. Only the metadata feeding the composition is prebuilt; service
+resolution stays fully dynamic and the container remains exactly the same
+small runtime object. You get nearly all the benefit of compiled discovery
+without compiling anything about the object graph itself.
 
 ## 6. Runtime context and controller invocation
 

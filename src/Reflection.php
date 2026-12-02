@@ -48,7 +48,7 @@ final class Reflection
      * intersection type contributes itself. An untyped parameter has no types.
      * DNF union members that are intersections are preserved as intersections.
      *
-     * @return array<ReflectionNamedType|ReflectionIntersectionType>
+     * @return list<ReflectionNamedType|ReflectionIntersectionType>
      */
     public static function getParameterTypes(ReflectionParameter $param): array
     {
@@ -59,7 +59,7 @@ final class Reflection
         }
 
         if ($reflectionType instanceof ReflectionUnionType) {
-            return $reflectionType->getTypes();
+            return array_values($reflectionType->getTypes());
         }
 
         if ($reflectionType instanceof ReflectionNamedType || $reflectionType instanceof ReflectionIntersectionType) {

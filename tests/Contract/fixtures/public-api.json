@@ -121,7 +121,7 @@
             "getParameterClass": "public static function getParameterClass(ReflectionParameter $param): ?ReflectionClass // @return ReflectionClass<object>|null",
             "getParameterScalarType": "public static function getParameterScalarType(ReflectionParameter $param): ?ReflectionNamedType",
             "getParameterTypeName": "public static function getParameterTypeName(ReflectionParameter $param): ?string // @return class-string|null",
-            "getParameterTypes": "public static function getParameterTypes(ReflectionParameter $param): array // @return array<ReflectionNamedType|ReflectionIntersectionType>",
+            "getParameterTypes": "public static function getParameterTypes(ReflectionParameter $param): array // @return list<ReflectionNamedType|ReflectionIntersectionType>",
             "getShortClassName": "public static function getShortClassName(object|string $class): string",
             "tryClass": "public static function tryClass(string $class): ?ReflectionClass // @return ReflectionClass<object>|null"
         }

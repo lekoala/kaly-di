@@ -138,6 +138,26 @@ class ReflectionTest extends TestCase
         $types = Reflection::getParameterTypes($param);
         $this->assertCount(1, $types);
         $this->assertInstanceOf(ReflectionIntersectionType::class, $types[0]);
+
+        // A nullable named type stays one nullable named type
+        $param = $reflection->getMethod('methodWithManyParams')->getParameters()[6];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(1, $types);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
+        $this->assertSame('string', $types[0]->getName());
+        $this->assertTrue($types[0]->allowsNull());
+    }
+
+    public function testGetParameterTypesPreservesDnfIntersections(): void
+    {
+        $function = new ReflectionFunction(static function ((\Countable&\Iterator)|string $value): void {});
+        $types = Reflection::getParameterTypes($function->getParameters()[0]);
+
+        $this->assertCount(2, $types);
+        $this->assertInstanceOf(ReflectionIntersectionType::class, $types[0]);
+        $this->assertSame('Countable&Iterator', (string) $types[0]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[1]);
+        $this->assertSame('string', $types[1]->getName());
     }
 
     public function testGetParameterScalarType(): void

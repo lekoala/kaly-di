@@ -32,9 +32,9 @@ verify a contract.
   `lock()`, `isLocked()`, `createContainer()`; and the read API — `has()`,
   `get()`, `getAliases()`, `parametersFor()`, `callbacksFor()`.
 - `EnvParameters` (final): `map()`.
-- `Reflection` (`@api`): `tryClass()`, `getParameterTypeName()`,
-  `getParameterClass()`, `getClassName()`, `getShortClassName()`,
-  `getClassNamespace()`.
+- `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,
+  `getParameterScalarType()`, `getParameterTypeName()`, `getParameterClass()`,
+  `getClassName()`, `getShortClassName()`, `getClassNamespace()`.
 - Exceptions, all final: `ContainerException`,
   `ReferenceNotFoundException`, `DefinitionException`,
   `CircularReferenceException`, `UnresolvableParameterException` with its

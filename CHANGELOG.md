@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `Reflection::getParameterTypes()` exposes the named and intersection types
+  declared by a parameter, including union members.
+- `Reflection::getParameterScalarType()` recognizes the four classic scalar
+  types (`string`, `int`, `float` and `bool`), including their nullable forms.
+
+### Changed (internal)
+
+- Generic parameter type inspection now lives in `Reflection`; the internal
+  parameter resolver and `EnvParameters` consume those helpers instead of
+  owning their own reflection logic.
+
 ## [0.6.1]
 
 ### Fixed

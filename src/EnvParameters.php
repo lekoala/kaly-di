@@ -64,7 +64,7 @@ final class EnvParameters
             if ($parameter->isVariadic() || $parameter->isPassedByReference()) {
                 continue;
             }
-            $type = self::scalarType($parameter);
+            $type = Reflection::getParameterScalarType($parameter);
             if ($type === null) {
                 continue;
             }
@@ -107,37 +107,14 @@ final class EnvParameters
      */
     private static function reflect(string $class): ReflectionClass
     {
-        if (!class_exists($class)) {
+        $reflection = Reflection::tryClass($class);
+        if ($reflection === null) {
             throw new DefinitionException("`{$class}` is not a class.");
         }
-        $reflection = new ReflectionClass($class);
         if (!$reflection->isInstantiable()) {
             throw new DefinitionException("`{$class}` is not instantiable.");
         }
         return $reflection;
-    }
-
-    /**
-     * The supported scalar type of a parameter, plus whether it accepts null.
-     *
-     * PHP exposes `T|null` as a nullable named type, so a real union is never
-     * owned by the mapper: it means several possible types, not one scalar
-     * that happens to accept null.
-     *
-     * @return array{type: ReflectionNamedType, nullable: bool}|null
-     */
-    private static function scalarType(ReflectionParameter $parameter): ?array
-    {
-        $type = $parameter->getType();
-        if (!$type instanceof ReflectionNamedType || !self::isScalar($type)) {
-            return null;
-        }
-        return ['type' => $type, 'nullable' => $type->allowsNull()];
-    }
-
-    private static function isScalar(ReflectionNamedType $type): bool
-    {
-        return $type->isBuiltin() && in_array($type->getName(), ['string', 'int', 'float', 'bool'], true);
     }
 
     private static function variable(ReflectionParameter $parameter, string $prefix, string $class): string
@@ -232,22 +209,21 @@ final class EnvParameters
     }
 
     /**
-     * @param array{type: ReflectionNamedType, nullable: bool} $type
      * @throws DefinitionException
      */
     private static function convert(
         string $variable,
-        array $type,
+        ReflectionNamedType $type,
         #[\SensitiveParameter]
         ?string $raw,
     ): string|int|float|bool|null {
         if ($raw === null) {
-            if ($type['nullable']) {
+            if ($type->allowsNull()) {
                 return null;
             }
             throw new DefinitionException("Environment variable `{$variable}` must not be null.");
         }
-        return match ($type['type']->getName()) {
+        return match ($type->getName()) {
             'string' => $raw,
             'int' => self::integer($variable, $raw),
             'float' => self::float($variable, $raw),

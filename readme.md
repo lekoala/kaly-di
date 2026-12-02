@@ -150,6 +150,8 @@ use Kaly\Di\Reflection;
 Reflection::tryClass($name); // ?ReflectionClass, cached, never caches misses
 Reflection::getShortClassName($object); // e.g. "MyService"
 Reflection::getClassNamespace(MyService::class); // e.g. "App\Service"
+Reflection::getParameterTypes($reflectionParameter); // named/intersection types
+Reflection::getParameterScalarType($reflectionParameter); // ?ReflectionNamedType
 Reflection::getParameterTypeName($reflectionParameter); // ?class-string
 Reflection::getParameterClass($reflectionParameter); // ?ReflectionClass
 ```
@@ -158,6 +160,13 @@ Reflection::getParameterClass($reflectionParameter); // ?ReflectionClass
 the container's reflection cache: one entry per class whatever the spelling, and
 failed lookups are never cached, so it is safe for names built from a request (a
 controller resolved from a route). Autoloader exceptions propagate.
+
+`getParameterTypes()` only inspects the declared type: a union contributes its
+members, while a single named or intersection type contributes itself.
+`getParameterScalarType()` recognizes `string`, `int`, `float` and `bool`,
+including their nullable forms; complex unions, intersections, literal boolean
+types (`true` and `false`) and non-scalar types return `null`. Nullability stays
+on the returned `ReflectionNamedType` (`allowsNull()`).
 
 Parameter resolution (`Parameters::resolveParameters()`)
 is the internal engine of `Container`/`Injector` and is deliberately not part

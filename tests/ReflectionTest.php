@@ -14,6 +14,9 @@ use Kaly\Tests\Mocks\TestObject;
 use Kaly\Tests\Mocks\TestUnionClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionFunction;
+use ReflectionIntersectionType;
+use ReflectionNamedType;
 use RuntimeException;
 use stdClass;
 
@@ -101,6 +104,110 @@ class ReflectionTest extends TestCase
             Reflection::tryClass('KalyBrokenAutoload\\Broken');
         } finally {
             spl_autoload_unregister($loader);
+        }
+    }
+
+    public function testGetParameterTypes(): void
+    {
+        $reflection = new ReflectionClass(ReflTestMock::class);
+        $method = $reflection->getMethod('someMethod');
+
+        // Test with union type string|int $union,
+        $param = $method->getParameters()[0];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(2, $types);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[1]);
+        $this->assertSame('string', $types[0]->getName());
+        $this->assertSame('int', $types[1]->getName());
+
+        // Test with no type
+        $param = $method->getParameters()[1];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(0, $types);
+
+        // Test with named type
+        $param = $method->getParameters()[2];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(1, $types);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
+        $this->assertSame('stdClass', $types[0]->getName());
+
+        // Test with intersection type
+        $param = $method->getParameters()[3];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(1, $types);
+        $this->assertInstanceOf(ReflectionIntersectionType::class, $types[0]);
+
+        // A nullable named type stays one nullable named type
+        $param = $reflection->getMethod('methodWithManyParams')->getParameters()[6];
+        $types = Reflection::getParameterTypes($param);
+        $this->assertCount(1, $types);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
+        $this->assertSame('string', $types[0]->getName());
+        $this->assertTrue($types[0]->allowsNull());
+    }
+
+    public function testGetParameterTypesPreservesDnfIntersections(): void
+    {
+        $function = new ReflectionFunction(static function ((\Countable&\Iterator)|string $value): void {});
+        $types = Reflection::getParameterTypes($function->getParameters()[0]);
+
+        $this->assertCount(2, $types);
+        $this->assertInstanceOf(ReflectionIntersectionType::class, $types[0]);
+        $this->assertSame('Countable&Iterator', (string) $types[0]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $types[1]);
+        $this->assertSame('string', $types[1]->getName());
+    }
+
+    public function testGetParameterScalarType(): void
+    {
+        $method = (new ReflectionClass(ReflTestMock::class))->getMethod('methodWithManyParams');
+        $params = $method->getParameters();
+
+        $string = Reflection::getParameterScalarType($params[0]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $string);
+        $this->assertSame('string', $string->getName());
+        $this->assertFalse($string->allowsNull());
+
+        $int = Reflection::getParameterScalarType($params[1]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $int);
+        $this->assertSame('int', $int->getName());
+
+        $bool = Reflection::getParameterScalarType($params[2]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $bool);
+        $this->assertSame('bool', $bool->getName());
+
+        $nullableString = Reflection::getParameterScalarType($params[6]);
+        $this->assertInstanceOf(ReflectionNamedType::class, $nullableString);
+        $this->assertSame('string', $nullableString->getName());
+        $this->assertTrue($nullableString->allowsNull());
+
+        $nullable = new ReflectionFunction(static function (?int $int, ?float $float, ?bool $bool): void {});
+        foreach ($nullable->getParameters() as $index => $param) {
+            $type = Reflection::getParameterScalarType($param);
+            $this->assertInstanceOf(ReflectionNamedType::class, $type);
+            $this->assertSame(['int', 'float', 'bool'][$index], $type->getName());
+            $this->assertTrue($type->allowsNull());
+        }
+    }
+
+    public function testGetParameterScalarTypeRejectsNonScalarTypes(): void
+    {
+        $method = (new ReflectionClass(ReflTestMock::class))->getMethod('someMethod');
+        $params = $method->getParameters();
+
+        // string|int union, untyped, class and intersection types
+        foreach ([0, 1, 2, 3] as $index) {
+            $this->assertNull(Reflection::getParameterScalarType($params[$index]));
+        }
+
+        $builtins = (new ReflectionClass(ReflTestMock::class))
+            ->getMethod('methodWithBuiltinTypes')
+            ->getParameters();
+        // mixed, iterable, callable, object, array, false, true and null
+        foreach ([0, 1, 2, 3, 8, 9, 10, 11] as $index) {
+            $this->assertNull(Reflection::getParameterScalarType($builtins[$index]));
         }
     }
 

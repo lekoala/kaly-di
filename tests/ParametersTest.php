@@ -62,39 +62,6 @@ class ParametersTest extends TestCase
         $this->assertSame(['sqlite::memory:', null, null, null], $parameters);
     }
 
-    public function testGetParameterTypes(): void
-    {
-        $reflection = new ReflectionClass(ReflTestMock::class);
-        $method = $reflection->getMethod('someMethod');
-
-        // Test with union type string|int $union,
-        $param = $method->getParameters()[0];
-        $types = Parameters::getParameterTypes($param);
-        $this->assertCount(2, $types);
-        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
-        $this->assertInstanceOf(ReflectionNamedType::class, $types[1]);
-        $this->assertSame('string', $types[0]->getName());
-        $this->assertSame('int', $types[1]->getName());
-
-        // Test with no type
-        $param = $method->getParameters()[1];
-        $types = Parameters::getParameterTypes($param);
-        $this->assertCount(0, $types);
-
-        // Test with named type
-        $param = $method->getParameters()[2];
-        $types = Parameters::getParameterTypes($param);
-        $this->assertCount(1, $types);
-        $this->assertInstanceOf(ReflectionNamedType::class, $types[0]);
-        $this->assertSame('stdClass', $types[0]->getName());
-
-        // Test with intersection type
-        $param = $method->getParameters()[3];
-        $types = Parameters::getParameterTypes($param);
-        $this->assertCount(1, $types);
-        $this->assertInstanceOf(ReflectionIntersectionType::class, $types[0]);
-    }
-
     public function testTypeMatcherBuiltins(): void
     {
         $reflection = new ReflectionClass(ReflTestMock::class);

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Kaly\Di;
 
 use ReflectionClass;
+use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionUnionType;
 
 /**
  * Reflection helpers without container dependency.
@@ -40,6 +42,56 @@ final class Reflection
     }
 
     /**
+     * The named or intersection types declared by a parameter.
+     *
+     * A union contributes each of its member types; a single named or
+     * intersection type contributes itself. An untyped parameter has no types.
+     * DNF union members that are intersections are preserved as intersections.
+     *
+     * @return list<ReflectionNamedType|ReflectionIntersectionType>
+     */
+    public static function getParameterTypes(ReflectionParameter $param): array
+    {
+        $reflectionType = $param->getType();
+
+        if (!$reflectionType) {
+            return [];
+        }
+
+        if ($reflectionType instanceof ReflectionUnionType) {
+            return array_values($reflectionType->getTypes());
+        }
+
+        if ($reflectionType instanceof ReflectionNamedType || $reflectionType instanceof ReflectionIntersectionType) {
+            return [$reflectionType];
+        }
+
+        return [];
+    }
+
+    /**
+     * The scalar type declared by a parameter, or null for any other type.
+     *
+     * Only the four classic scalar types (`string`, `int`, `float` and
+     * `bool`) are recognized, including their nullable forms. Complex unions,
+     * intersections, literal boolean types (`true` and `false`) and non-scalar
+     * types are rejected. Nullability is read from the returned type with
+     * {@see ReflectionNamedType::allowsNull()}.
+     */
+    public static function getParameterScalarType(ReflectionParameter $param): ?ReflectionNamedType
+    {
+        $type = $param->getType();
+
+        if (!$type instanceof ReflectionNamedType) {
+            return null;
+        }
+
+        return $type->isBuiltin() && in_array($type->getName(), ['string', 'int', 'float', 'bool'], true)
+            ? $type
+            : null;
+    }
+
+    /**
      * The first non-builtin named type of a parameter, without instantiating
      * a ReflectionClass.
      *
@@ -51,7 +103,7 @@ final class Reflection
      */
     public static function getParameterTypeName(ReflectionParameter $param): ?string
     {
-        foreach (Parameters::getParameterTypes($param) as $type) {
+        foreach (self::getParameterTypes($param) as $type) {
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
                 return TypeMatcher::className($type, $param->getDeclaringClass());
             }

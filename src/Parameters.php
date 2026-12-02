@@ -6,11 +6,9 @@ namespace Kaly\Di;
 
 use InvalidArgumentException;
 use Psr\Container\ContainerInterface;
-use ReflectionIntersectionType;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
-use ReflectionUnionType;
 
 /**
  * Helper class to deal with parameters resolution.
@@ -21,29 +19,6 @@ use ReflectionUnionType;
  */
 final class Parameters
 {
-    /**
-     * @param ReflectionParameter $param
-     * @return array<ReflectionNamedType|ReflectionIntersectionType>
-     */
-    public static function getParameterTypes(ReflectionParameter $param): array
-    {
-        $reflectionType = $param->getType();
-
-        if (!$reflectionType) {
-            return [];
-        }
-
-        if ($reflectionType instanceof ReflectionUnionType) {
-            return $reflectionType->getTypes();
-        }
-
-        if ($reflectionType instanceof ReflectionNamedType || $reflectionType instanceof ReflectionIntersectionType) {
-            return [$reflectionType];
-        }
-
-        return [];
-    }
-
     /**
      * Resolve constructor/callable arguments into a final positional list,
      * ready to be unpacked for a Reflection call (variadic spread included).
@@ -376,7 +351,7 @@ final class Parameters
     private static function candidates(ReflectionParameter $parameter, ContainerInterface $container): array
     {
         $candidates = [];
-        foreach (self::getParameterTypes($parameter) as $type) {
+        foreach (Reflection::getParameterTypes($parameter) as $type) {
             if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
                 continue;
             }

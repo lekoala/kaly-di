@@ -25,7 +25,7 @@
         "psr/container-implementation": "1.0.0"
     },
     "require-dev": {
-        "carthage-software/mago": "1.61.0",
+        "carthage-software/mago": "^1.63",
         "infection/infection": "^0.35.8",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^12.5"

@@ -141,6 +141,19 @@ final class ArgumentGuard
     {
         $type = $parameter->getType();
 
+        $diagnosis = '';
+        $diagnosisFailure = null;
+        try {
+            $diagnosis = self::diagnosis($parameter, $type);
+        } catch (\Throwable $failure) {
+            // The diagnosis is best-effort guidance on an already-failed
+            // resolution: a lookup failure (for example an autoloader that
+            // throws for the missing type, reachable when a strict PSR-11
+            // container reports has() === false without loading it) must
+            // never replace this exception. Keep it as previous instead.
+            $diagnosisFailure = $failure;
+        }
+
         return new UnresolvableParameterException(
             sprintf(
                 'Cannot resolve required parameter #%d ($%s)%s of type %s.%s',
@@ -148,10 +161,10 @@ final class ArgumentGuard
                 $parameter->getName(),
                 self::location($parameter),
                 $type === null ? 'mixed' : (string) $type,
-                self::diagnosis($parameter, $type),
+                $diagnosis,
             ),
             0,
-            null,
+            $diagnosisFailure,
             $parameter->getName(),
         );
     }

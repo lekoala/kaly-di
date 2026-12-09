@@ -116,6 +116,42 @@ class ActionableDiagnosticsTest extends TestCase
         }
     }
 
+    /**
+     * The diagnostic lookup must never replace the resolution exception:
+     * with a strict PSR-11 container (has() === false, nothing loaded), a
+     * throwing autoloader for the missing type still surfaces as
+     * UnresolvableParameterException, with the lookup failure as previous.
+     */
+    public function testThrowingAutoloaderDuringDiagnosisKeepsTheUnresolvableException(): void
+    {
+        $container = $this->createStub(ContainerInterface::class);
+        $container->method('has')->willReturn(false);
+        $loader = static function (string $class): void {
+            if ($class === 'Kaly\Tests\Mocks\PostsRepository') {
+                throw new RuntimeException('autoload boom');
+            }
+        };
+        spl_autoload_register($loader);
+
+        try {
+            (new Injector($container))->make(TestMissingTypeController::class);
+            $this->fail('Expected an UnresolvableParameterException');
+        } catch (UnresolvableParameterException $e) {
+            $this->assertSame('postsRepository', $e->getParameterName());
+            $this->assertStringContainsString(
+                TestMissingTypeController::class . '::__construct() of type Kaly\Tests\Mocks\PostsRepository.',
+                $e->getMessage(),
+            );
+            // No loadability guidance: the lookup itself failed.
+            $this->assertStringNotContainsString('is not a loadable class or interface', $e->getMessage());
+            $previous = $e->getPrevious();
+            $this->assertInstanceOf(RuntimeException::class, $previous);
+            $this->assertSame('autoload boom', $previous->getMessage());
+        } finally {
+            spl_autoload_unregister($loader);
+        }
+    }
+
     public function testUnboundInterfaceIsDiagnosed(): void
     {
         try {

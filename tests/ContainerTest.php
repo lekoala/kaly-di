@@ -313,7 +313,9 @@ class ContainerTest extends TestCase
             $this->fail('Expected a constructor failure');
         } catch (ContainerException $e) {
             $this->assertSame(
-                'Unable to create object `' . TestExceptionConstructorObject::class . '`, threw exception: `Exception`',
+                'Unable to create object `'
+                . TestExceptionConstructorObject::class
+                . '`, threw exception: `Exception`: I don\'t like to be built',
                 $e->getMessage(),
             );
             $this->assertSame(0, $e->getCode());

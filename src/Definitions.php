@@ -90,7 +90,9 @@ final class Definitions
     /**
      * You can create the definitions with a basic array that maps ids to a class name, an object or a closure.
      *
-     * @param array<string,class-string|object> $definitions
+     * A closure value is a lazy factory: see set() for the factory signature.
+     *
+     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
      */
     public function __construct(array $definitions = [])
     {
@@ -102,7 +104,7 @@ final class Definitions
     /**
      * Pre PHP 8.4 helper for a better syntax
      *
-     * @param array<string,class-string|object> $definitions
+     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
      */
     public static function create(array $definitions = []): self
     {
@@ -275,7 +277,15 @@ final class Definitions
     /**
      * Add an entry
      *
-     * @param class-string|object $value
+     * A closure value is a lazy factory: it is called with the container as
+     * its only argument and must return an object or a class-string. Factory
+     * parameters are not autowired: declare the parameter as the container
+     * (`ContainerInterface`, or the concrete `Container` — the actual
+     * argument, whose `get()` is generic-typed, so `$c->get(App::class)`
+     * keeps the type of `App` where the PSR `get(): mixed` would lose it)
+     * and fetch other services with `$c->get(...)`.
+     *
+     * @param class-string|object|(Closure(Container): (class-string|object)) $value
      */
     public function set(string $id, string|object $value): self
     {
@@ -479,7 +489,10 @@ final class Definitions
      * consumer that needs a different dependency in the same container,
      * configure that consumer explicitly instead.
      *
-     * @param class-string|object $value
+     * A closure value is a factory with the same signature as for set():
+     * called with the container as its only argument, never autowired.
+     *
+     * @param class-string|object|(Closure(Container): (class-string|object)) $value
      * @param class-string|object|null $expected Guard: the id must currently be defined as this exact value
      * @param bool $resetConfiguration Clear constructor parameters and callbacks registered under $id
      */
@@ -523,7 +536,13 @@ final class Definitions
     /**
      * Provide a parameter for an entry
      *
-     * @param mixed $value Literal value or Closure(ContainerInterface) to resolve lazily
+     * A closure value is resolved lazily: it is called with the container as
+     * its only argument (`Closure(Container): mixed`) and its return value
+     * becomes the parameter value. Closure parameters are not autowired:
+     * declare the parameter as the container and fetch services with
+     * `$c->get(...)`.
+     *
+     * @param mixed $value Literal value or a lazily resolved closure
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
@@ -605,6 +624,10 @@ final class Definitions
 
     /**
      * Provide a callback to be applied after an entry has been instantiated
+     *
+     * The closure is called as `$fn($instance, $container)`: the built
+     * instance first, the container second. Callback parameters are not
+     * autowired either.
      *
      * @param string|null $name A custom name for this callback. It can therefore be overwritten.
      */

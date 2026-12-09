@@ -78,8 +78,11 @@ final class Container implements ContainerInterface
         try {
             $exists = $this->has($id);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to check `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to check `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         }
         if (!$exists) {
             throw new ReferenceNotFoundException("`{$id}` is not set");
@@ -113,8 +116,11 @@ final class Container implements ContainerInterface
             } catch (ContainerExceptionInterface $e) {
                 throw $e;
             } catch (\Throwable $e) {
-                $type = $e::class;
-                throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+                throw new ContainerException(
+                    "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                    0,
+                    $e,
+                );
             }
             return $this->instances[$id] = $instance;
         }
@@ -179,8 +185,11 @@ final class Container implements ContainerInterface
             // NotFoundExceptionInterface for the requested id itself.
             throw new ContainerException("Unable to create object `{$id}`: {$e->getMessage()}", 0, $e);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         } finally {
             unset($this->building[$id]);
         }
@@ -327,8 +336,11 @@ final class Container implements ContainerInterface
             /** @var object $instance */
             $instance = $reflection->newInstanceArgs($arguments);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         }
 
         return $instance;
@@ -392,6 +404,12 @@ final class Container implements ContainerInterface
      *
      * The immediate parameter name (not the nested one) keeps the message
      * faithful to the graph. Never derived from message text.
+     *
+     * The root diagnosis (the deepest cause's message: why the leaf
+     * parameter could not be resolved, and what to inspect next) is exposed
+     * once in this outer message, after the path, instead of only being
+     * reachable through getPrevious(). Intermediate wrapper messages are
+     * not embedded: they stay in the chain.
      */
     private function wrapUnresolvableParameter(
         UnresolvableParameterException $e,
@@ -403,9 +421,13 @@ final class Container implements ContainerInterface
         $path = $nestedPath !== null ? "{$segment} -> {$nestedPath}" : $segment;
         $message = $parameterName !== null
             ? "Unable to create object `{$id}`, cannot resolve parameter: `{$parameterName}`"
-            : "Unable to create object `{$id}`: {$e->getMessage()}";
+            : "Unable to create object `{$id}`";
         if ($nestedPath !== null) {
             $message .= "\nPath: {$path}";
+        }
+        $rootMessage = DefinitionGuard::rootCause($e)->getMessage();
+        if ($rootMessage !== '' && !str_contains($message, $rootMessage)) {
+            $message .= "\n{$rootMessage}";
         }
 
         return new UnresolvableParameterException($message, 0, $e, $parameterName, $id, $path);

@@ -17,6 +17,26 @@ All notable changes to this project are documented in this file.
   parameter resolver and `EnvParameters` consume those helpers instead of
   owning their own reflection logic.
 
+### Fixed
+
+- Resolution failures are actionable: an unresolvable parameter now names
+  its declaring class and method, and distinguishes a type that is not a
+  loadable class or interface, an interface with no implementation bound, an
+  abstract class with no concrete binding, an enum or internal class that
+  cannot be auto-wired, and a scalar with no provided value. The checks run
+  only once resolution has already failed, and a nullable or defaulted
+  parameter still receives `null` or its default. The container's outer
+  `UnresolvableParameterException` exposes that root diagnosis once, after
+  the structured resolution path, instead of hiding it in `getPrevious()`.
+- Exceptions wrapped during resolution (factory, constructor, callback)
+  now include the original exception type and message, naming the root
+  cause once instead of duplicating nested wrapper messages. A factory
+  whose first parameter cannot accept the container (for example
+  `fn (App $app)`) thus surfaces PHP's original `TypeError` message.
+- The factory signatures of `set()`, `rebind()`, `parameter()` and
+  `callback()` are now documented in PHPDoc: factories are called with the
+  container as their only argument and are never autowired.
+
 ## [0.6.1]
 
 ### Fixed

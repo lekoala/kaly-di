@@ -297,6 +297,9 @@ class ContractTest extends TestCase
             $this->assertStringContainsString(TestNestedMiddle::class, $chain[2]->getMessage());
             $this->assertStringContainsString(TestNestedLeaf::class, $chain[4]->getMessage());
             $this->assertStringContainsString('Cannot resolve required parameter', $chain[5]->getMessage());
+            // The root diagnosis is also exposed once in the outer message.
+            $this->assertStringContainsString('Cannot resolve required parameter', $chain[0]->getMessage());
+            $this->assertStringContainsString('No value was provided for this parameter', $chain[0]->getMessage());
 
             $path = (string) $e->getResolutionPath();
             $this->assertStringContainsString(TestNestedRoot::class . '::$middle', $path);
@@ -334,8 +337,8 @@ class ContractTest extends TestCase
 
     /**
      * A union parameter with several available candidates is ambiguous. The
-     * enriched top message names the frame; the ambiguity detail (parameter and
-     * competing candidates) is preserved in the cause chain.
+     * enriched top message names the frame and exposes the ambiguity detail
+     * (parameter and competing candidates) as its root diagnosis, once.
      */
     public function testAmbiguityDiagnosticSurvivesContainerEnrichment(): void
     {
@@ -347,15 +350,11 @@ class ContractTest extends TestCase
         } catch (UnresolvableParameterException $e) {
             $this->assertSame('v', $e->getParameterName());
             $this->assertStringContainsString('cannot resolve parameter: `v`', $e->getMessage());
-
-            $chain = implode("\n", array_map(
-                static fn(\Throwable $cause): string => $cause->getMessage(),
-                $this->exceptionChain($e),
-            ));
-            $this->assertStringContainsString('ambiguous', $chain);
-            $this->assertStringContainsString('`' . TestObject::class . '`', $chain);
-            $this->assertStringContainsString('`' . TestObjectB::class . '`', $chain);
-            $this->assertStringContainsString('Provide an explicit argument', $chain);
+            $this->assertStringContainsString('ambiguous', $e->getMessage());
+            $this->assertStringContainsString('`' . TestObject::class . '`', $e->getMessage());
+            $this->assertStringContainsString('`' . TestObjectB::class . '`', $e->getMessage());
+            $this->assertStringContainsString('Provide an explicit argument', $e->getMessage());
+            $this->assertSame(1, substr_count($e->getMessage(), 'ambiguous'));
         }
     }
 

@@ -261,17 +261,7 @@ final class Definitions
         $entry = $this->values[$id] ?? null;
         // If we have a closure, run it to get a string or an object
         if ($entry instanceof Closure) {
-            try {
-                $entry = $entry($container);
-            } catch (\TypeError $e) {
-                // A first parameter the container cannot satisfy means the
-                // body never ran: the TypeError comes from this call itself.
-                $hint = self::factoryCallHint($entry, $id, $container, $e->getMessage());
-                if ($hint !== null) {
-                    throw new ContainerException($hint, 0, $e);
-                }
-                throw $e;
-            }
+            $entry = $entry($container);
             if (!is_object($entry) && !is_string($entry)) {
                 throw new DefinitionException(
                     "The factory registered for `{$id}` must return an object or a class-string, "
@@ -732,38 +722,5 @@ final class Definitions
         if ($this->locked) {
             throw new DefinitionException('Definitions are locked and cannot be modified.');
         }
-    }
-
-    /**
-     * Explain a factory that cannot be called with the container as its only
-     * argument, or null when the closure's first parameter accepts it.
-     *
-     * Reliable by construction: when the container does not match the first
-     * parameter type, PHP rejects the call before the closure body runs, so
-     * a TypeError from the invocation can only be this mismatch — never an
-     * error raised inside the factory.
-     */
-    private static function factoryCallHint(
-        Closure $factory,
-        string $id,
-        ContainerInterface $container,
-        string $originalMessage,
-    ): ?string {
-        $parameters = (new \ReflectionFunction($factory))->getParameters();
-        if ($parameters === [] || $parameters[0]->isVariadic()) {
-            return null;
-        }
-        $parameter = $parameters[0];
-        if (TypeMatcher::matches($container, $parameter->getType(), $parameter->getDeclaringClass())) {
-            return null;
-        }
-        $expected = (string) $parameter->getType();
-        return (
-            "The factory registered for `{$id}` cannot be called with the container as its only argument:"
-            . " its parameter #1 (\${$parameter->getName()}) expects `{$expected}`, but factories are called with"
-            . ' the container as their only argument and their parameters are not autowired.'
-            . ' Declare the parameter as `ContainerInterface` (or `Kaly\Di\Container`) and fetch other services'
-            . " with `\$c->get(...)`, for example `\$c->get(App::class)`. Original error: {$originalMessage}"
-        );
     }
 }

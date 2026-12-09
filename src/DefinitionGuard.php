@@ -124,10 +124,7 @@ final class DefinitionGuard
     public static function exceptionDescription(\Throwable $e): string
     {
         $description = 'threw exception: `' . $e::class . '`';
-        $root = $e;
-        while ($root->getPrevious() !== null) {
-            $root = $root->getPrevious();
-        }
+        $root = self::rootCause($e);
         if ($root->getMessage() === '') {
             return $description;
         }
@@ -135,6 +132,19 @@ final class DefinitionGuard
             return $description . ': ' . $root->getMessage();
         }
         return $description . ' (caused by `' . $root::class . '`: ' . $root->getMessage() . ')';
+    }
+
+    /**
+     * The deepest exception in a getPrevious() chain: $e itself when it has
+     * no previous.
+     */
+    public static function rootCause(\Throwable $e): \Throwable
+    {
+        $root = $e;
+        while ($root->getPrevious() !== null) {
+            $root = $root->getPrevious();
+        }
+        return $root;
     }
 
     /**

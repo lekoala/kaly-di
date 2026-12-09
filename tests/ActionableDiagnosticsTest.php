@@ -12,11 +12,16 @@ use Kaly\Di\UnresolvableParameterException;
 use Kaly\Tests\Mocks\TestAbstractConsumer;
 use Kaly\Tests\Mocks\TestAlternativeObject;
 use Kaly\Tests\Mocks\TestApp;
+use Kaly\Tests\Mocks\TestAppState;
 use Kaly\Tests\Mocks\TestContainerResolvingConsumer;
 use Kaly\Tests\Mocks\TestEnumConsumer;
 use Kaly\Tests\Mocks\TestInterface;
 use Kaly\Tests\Mocks\TestInterfaceConsumer;
 use Kaly\Tests\Mocks\TestMissingTypeController;
+use Kaly\Tests\Mocks\TestNestedLeaf;
+use Kaly\Tests\Mocks\TestNestedMiddle;
+use Kaly\Tests\Mocks\TestNestedRoot;
+use Kaly\Tests\Mocks\TestObject;
 use Kaly\Tests\Mocks\TestOptionalMissingTypeConsumer;
 use Kaly\Tests\Mocks\TestRequiredScalarConsumer;
 use Kaly\Tests\Mocks\TestUnionMissingTypeConsumer;
@@ -32,15 +37,6 @@ use RuntimeException;
  */
 class ActionableDiagnosticsTest extends TestCase
 {
-    private static function chainMessages(\Throwable $e): string
-    {
-        $messages = [];
-        for ($current = $e; $current !== null; $current = $current->getPrevious()) {
-            $messages[] = $current->getMessage();
-        }
-        return implode("\n", $messages);
-    }
-
     /**
      * DX-013: a type that is not a loadable class or interface (a class file
      * without its namespace under a PSR-4 root) must be told apart from a
@@ -68,16 +64,55 @@ class ActionableDiagnosticsTest extends TestCase
         }
     }
 
-    public function testMissingClassTypeDiagnosisSurvivesTheContainerChain(): void
+    /**
+     * The developer-facing message is the outer exception's: the actionable
+     * diagnosis must appear there, once, not only in getPrevious().
+     */
+    public function testMissingClassTypeDiagnosisIsInTheOuterMessage(): void
     {
         try {
             (new Container())->get(TestMissingTypeController::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $chain = self::chainMessages($e);
-            $this->assertStringContainsString('cannot resolve parameter: `postsRepository`', $chain);
-            $this->assertStringContainsString('is not a loadable class or interface', $chain);
-            $this->assertStringContainsString(TestMissingTypeController::class . '::__construct()', $chain);
+            $this->assertStringContainsString('cannot resolve parameter: `postsRepository`', $e->getMessage());
+            $this->assertStringContainsString('is not a loadable class or interface', $e->getMessage());
+            $this->assertStringContainsString(
+                'Check its namespace and the Composer autoload configuration',
+                $e->getMessage(),
+            );
+            $this->assertStringContainsString(TestMissingTypeController::class . '::__construct()', $e->getMessage());
+            $this->assertSame(1, substr_count($e->getMessage(), 'is not a loadable class or interface'));
+        }
+    }
+
+    /**
+     * Nested resolution: the outer message keeps the structured path and
+     * exposes the leaf diagnosis once.
+     */
+    public function testNestedDiagnosisIsInTheOuterMessageWithThePath(): void
+    {
+        try {
+            (new Container())->get(TestNestedRoot::class);
+            $this->fail('Expected an UnresolvableParameterException');
+        } catch (UnresolvableParameterException $e) {
+            $expectedPath =
+                TestNestedRoot::class
+                . '::$middle -> '
+                . TestNestedMiddle::class
+                . '::$leaf -> '
+                . TestNestedLeaf::class
+                . '::$apiKey';
+            $this->assertSame($expectedPath, $e->getResolutionPath());
+            $this->assertStringContainsString('Path: ' . $expectedPath, $e->getMessage());
+            $this->assertStringContainsString('cannot resolve parameter: `middle`', $e->getMessage());
+            $this->assertStringContainsString(
+                'Cannot resolve required parameter #0 ($apiKey) of '
+                . TestNestedLeaf::class
+                . '::__construct() of type string.',
+                $e->getMessage(),
+            );
+            $this->assertStringContainsString('No value was provided for this parameter', $e->getMessage());
+            $this->assertSame(1, substr_count($e->getMessage(), 'No value was provided for this parameter'));
         }
     }
 
@@ -87,10 +122,9 @@ class ActionableDiagnosticsTest extends TestCase
             (new Container())->get(TestInterfaceConsumer::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $chain = self::chainMessages($e);
-            $this->assertStringContainsString(TestInterface::class, $chain);
-            $this->assertStringContainsString('interface with no implementation bound', $chain);
-            $this->assertStringContainsString('Bind one explicitly', $chain);
+            $this->assertStringContainsString(TestInterface::class, $e->getMessage());
+            $this->assertStringContainsString('interface with no implementation bound', $e->getMessage());
+            $this->assertStringContainsString('Bind one explicitly in the container', $e->getMessage());
         }
     }
 
@@ -100,9 +134,8 @@ class ActionableDiagnosticsTest extends TestCase
             (new Container())->get(TestAbstractConsumer::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $chain = self::chainMessages($e);
-            $this->assertStringContainsString('abstract class with no concrete binding', $chain);
-            $this->assertStringContainsString('Bind a concrete class', $chain);
+            $this->assertStringContainsString('abstract class with no concrete binding', $e->getMessage());
+            $this->assertStringContainsString('Bind a concrete implementation in the container', $e->getMessage());
         }
     }
 
@@ -112,13 +145,12 @@ class ActionableDiagnosticsTest extends TestCase
             (new Container())->get(TestRequiredScalarConsumer::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $chain = self::chainMessages($e);
             $this->assertStringContainsString(
                 TestRequiredScalarConsumer::class . '::__construct() of type string.',
-                $chain,
+                $e->getMessage(),
             );
-            $this->assertStringContainsString('No value was provided for this parameter', $chain);
-            $this->assertStringContainsString('parameters()', $chain);
+            $this->assertStringContainsString('No value was provided for this parameter', $e->getMessage());
+            $this->assertStringContainsString('configure it with the container', $e->getMessage());
         }
     }
 
@@ -128,10 +160,7 @@ class ActionableDiagnosticsTest extends TestCase
             (new Container())->get(TestEnumConsumer::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $this->assertStringContainsString(
-                'is an enum: it cannot be built by the container',
-                self::chainMessages($e),
-            );
+            $this->assertStringContainsString('is an enum: it cannot be built by the container', $e->getMessage());
         }
     }
 
@@ -157,9 +186,11 @@ class ActionableDiagnosticsTest extends TestCase
             (new Container())->get(TestUnionMissingTypeConsumer::class);
             $this->fail('Expected an UnresolvableParameterException');
         } catch (UnresolvableParameterException $e) {
-            $chain = self::chainMessages($e);
-            $this->assertStringContainsString(TestUnionMissingTypeConsumer::class . '::__construct()', $chain);
-            $this->assertStringNotContainsString('is not a loadable class or interface', $chain);
+            $this->assertStringContainsString(
+                TestUnionMissingTypeConsumer::class . '::__construct()',
+                $e->getMessage(),
+            );
+            $this->assertStringNotContainsString('is not a loadable class or interface', $e->getMessage());
         }
     }
 
@@ -188,11 +219,13 @@ class ActionableDiagnosticsTest extends TestCase
     }
 
     /**
-     * DX-016: `static fn(App $app)` registered as a factory. Factories are
-     * called with the container as their only argument and are not
-     * autowired; the diagnostic must say so, and keep the original error.
+     * DX-016: `static fn(App $app)` registered as a factory. PHP's own
+     * TypeError already says the container was given where App was
+     * expected; the wrapper must propagate that original message (and the
+     * exception itself) instead of hiding it behind a bare class name.
+     * The factory contract itself is documented on Definitions::set().
      */
-    public function testFactoryExpectingAnotherServiceIsDiagnosed(): void
+    public function testFactoryExpectingAnotherServicePropagatesTheTypeError(): void
     {
         $container = new Container(Definitions::create()->set(
             TestInterface::class,
@@ -204,42 +237,15 @@ class ActionableDiagnosticsTest extends TestCase
             $this->fail('Expected a ContainerException');
         } catch (ContainerException $e) {
             $this->assertStringContainsString(
-                'The factory registered for `'
-                . TestInterface::class
-                . '` cannot be called with the container'
-                . ' as its only argument: its parameter #1 ($app) expects `Kaly\Tests\Mocks\TestApp`',
+                'Unable to create object `' . TestInterface::class . '`, threw exception: `TypeError`:',
                 $e->getMessage(),
             );
             $this->assertStringContainsString(
-                'factories are called with the container as their only argument and their parameters are not autowired',
-                $e->getMessage(),
-            );
-            $this->assertStringContainsString(
-                'must be of type Kaly\Tests\Mocks\TestApp, Kaly\Di\Container given',
+                'Argument #1 ($app) must be of type Kaly\Tests\Mocks\TestApp, Kaly\Di\Container given',
                 $e->getMessage(),
             );
             $this->assertInstanceOf(\TypeError::class, $e->getPrevious());
-        }
-    }
-
-    /**
-     * A TypeError raised by code inside the factory must not be mistaken
-     * for the invocation itself.
-     */
-    public function testFactoryTypeErrorFromInsideKeepsNoCallHint(): void
-    {
-        $container =
-            new Container(Definitions::create()->set(TestInterface::class, static function (ContainerInterface $c): TestAlternativeObject {
-                throw new \TypeError('inner type error');
-            }));
-
-        try {
-            $container->get(TestInterface::class);
-            $this->fail('Expected a ContainerException');
-        } catch (ContainerException $e) {
-            $this->assertStringContainsString('threw exception: `TypeError`: inner type error', $e->getMessage());
-            $this->assertStringNotContainsString('cannot be called with the container', $e->getMessage());
-            $this->assertInstanceOf(\TypeError::class, $e->getPrevious());
+            $this->assertStringContainsString((string) $e->getPrevious()?->getMessage(), $e->getMessage());
         }
     }
 
@@ -309,17 +315,25 @@ class ActionableDiagnosticsTest extends TestCase
     }
 
     /**
-     * The documented recipe: type the factory parameter as the container
-     * and fetch registered state with `$c->get(...)`.
+     * The documented recipe: type the factory parameter as the concrete
+     * container, fetch registered state with `$c->get(...)` and use the
+     * returned service.
      */
     public function testFactoryCanFetchRegisteredStateFromTheContainer(): void
     {
-        $app = new TestApp();
-        $container = new Container(Definitions::create()->set(TestApp::class, $app)->set(
-            TestInterface::class,
-            static fn(Container $c): TestAlternativeObject => new TestAlternativeObject(),
-        ));
+        $definitions = Definitions::create()->set(
+            TestAppState::class,
+            new TestAppState(debug: true),
+        )->set(TestInterface::class, static function (Container $c): TestObject {
+            $service = new TestObject();
+            $service->setVal($c->get(TestAppState::class)->isDebug() ? 'debug' : 'prod');
+            return $service;
+        });
+        $container = new Container($definitions);
 
-        $this->assertInstanceOf(TestAlternativeObject::class, $container->get(TestInterface::class));
+        $service = $container->get(TestInterface::class);
+
+        $this->assertInstanceOf(TestObject::class, $service);
+        $this->assertSame('debug', $service->getVal());
     }
 }

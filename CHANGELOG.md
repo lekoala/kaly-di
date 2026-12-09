@@ -25,15 +25,17 @@ All notable changes to this project are documented in this file.
   abstract class with no concrete binding, an enum or internal class that
   cannot be auto-wired, and a scalar with no provided value. The checks run
   only once resolution has already failed, and a nullable or defaulted
-  parameter still receives `null` or its default.
+  parameter still receives `null` or its default. The container's outer
+  `UnresolvableParameterException` exposes that root diagnosis once, after
+  the structured resolution path, instead of hiding it in `getPrevious()`.
 - Exceptions wrapped during resolution (factory, constructor, callback)
   now include the original exception type and message, naming the root
-  cause once instead of duplicating nested wrapper messages.
-- A factory whose first parameter cannot accept the container (for example
-  `fn (App $app)`) is diagnosed as such: factories are called with the
-  container as their only argument and are never autowired. The factory
-  signatures of `set()`, `rebind()`, `parameter()` and `callback()` are now
-  documented in PHPDoc.
+  cause once instead of duplicating nested wrapper messages. A factory
+  whose first parameter cannot accept the container (for example
+  `fn (App $app)`) thus surfaces PHP's original `TypeError` message.
+- The factory signatures of `set()`, `rebind()`, `parameter()` and
+  `callback()` are now documented in PHPDoc: factories are called with the
+  container as their only argument and are never autowired.
 
 ## [0.6.1]
 

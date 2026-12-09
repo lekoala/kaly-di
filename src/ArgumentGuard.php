@@ -165,6 +165,10 @@ final class ArgumentGuard
      * so the autoloading existence checks below never run on the normal
      * resolution path. A nullable or defaulted parameter whose class does
      * not exist never reaches here: it already received null or its default.
+     *
+     * The wording names no Kaly-specific API (no set()/bind()/parameters()):
+     * the Injector resolves through any PSR-11 container, so the advice
+     * must stay true there too.
      */
     private static function diagnosis(ReflectionParameter $parameter, ?ReflectionType $type): string
     {
@@ -175,7 +179,7 @@ final class ArgumentGuard
             return '';
         }
         if ($type->isBuiltin()) {
-            return ' No value was provided for this parameter: pass it explicitly or configure it with parameters().';
+            return ' No value was provided for this parameter: pass it explicitly or configure it with the container.';
         }
 
         $name = TypeMatcher::className($type, $parameter->getDeclaringClass());
@@ -185,19 +189,19 @@ final class ArgumentGuard
 
         $reflection = ReflectionCache::reflection($name)[0];
         if ($reflection->isInterface()) {
-            return " Type `{$name}` is an interface with no implementation bound in the container. Bind one explicitly (bind()), or provide the parameter explicitly.";
+            return " Type `{$name}` is an interface with no implementation bound in the container. Bind one explicitly in the container, or provide the parameter explicitly.";
         }
         if ($reflection->isAbstract()) {
-            return " Type `{$name}` is an abstract class with no concrete binding in the container. Bind a concrete class (bind()), or provide the parameter explicitly.";
+            return " Type `{$name}` is an abstract class with no concrete binding in the container. Bind a concrete implementation in the container, or provide the parameter explicitly.";
         }
         if ($reflection->isEnum()) {
             return " Type `{$name}` is an enum: it cannot be built by the container. Provide the parameter explicitly.";
         }
         if ($reflection->isInternal()) {
-            return " Type `{$name}` is an internal class and is never auto-wired. Define it explicitly with set(), or provide the parameter explicitly.";
+            return " Type `{$name}` is an internal class and is never auto-wired. Define it explicitly in the container, or provide the parameter explicitly.";
         }
         if (!$reflection->isInstantiable()) {
-            return " Type `{$name}` is not instantiable and is never auto-wired. Define it explicitly with set(), or provide the parameter explicitly.";
+            return " Type `{$name}` is not instantiable and is never auto-wired. Define it explicitly in the container, or provide the parameter explicitly.";
         }
 
         return '';

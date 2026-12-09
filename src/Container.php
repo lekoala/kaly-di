@@ -404,6 +404,12 @@ final class Container implements ContainerInterface
      *
      * The immediate parameter name (not the nested one) keeps the message
      * faithful to the graph. Never derived from message text.
+     *
+     * The root diagnosis (the deepest cause's message: why the leaf
+     * parameter could not be resolved, and what to inspect next) is exposed
+     * once in this outer message, after the path, instead of only being
+     * reachable through getPrevious(). Intermediate wrapper messages are
+     * not embedded: they stay in the chain.
      */
     private function wrapUnresolvableParameter(
         UnresolvableParameterException $e,
@@ -415,9 +421,13 @@ final class Container implements ContainerInterface
         $path = $nestedPath !== null ? "{$segment} -> {$nestedPath}" : $segment;
         $message = $parameterName !== null
             ? "Unable to create object `{$id}`, cannot resolve parameter: `{$parameterName}`"
-            : "Unable to create object `{$id}`: {$e->getMessage()}";
+            : "Unable to create object `{$id}`";
         if ($nestedPath !== null) {
             $message .= "\nPath: {$path}";
+        }
+        $rootMessage = DefinitionGuard::rootCause($e)->getMessage();
+        if ($rootMessage !== '' && !str_contains($message, $rootMessage)) {
+            $message .= "\n{$rootMessage}";
         }
 
         return new UnresolvableParameterException($message, 0, $e, $parameterName, $id, $path);

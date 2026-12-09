@@ -114,6 +114,30 @@ final class DefinitionGuard
     }
 
     /**
+     * The original exception type and message, for a wrapper message.
+     *
+     * When the caught exception is itself a wrapper, only the root cause is
+     * named: embedding the whole nested message instead would repeat it at
+     * every level of nesting. The full chain stays available through
+     * getPrevious().
+     */
+    public static function exceptionDescription(\Throwable $e): string
+    {
+        $description = 'threw exception: `' . $e::class . '`';
+        $root = $e;
+        while ($root->getPrevious() !== null) {
+            $root = $root->getPrevious();
+        }
+        if ($root->getMessage() === '') {
+            return $description;
+        }
+        if ($root === $e) {
+            return $description . ': ' . $root->getMessage();
+        }
+        return $description . ' (caused by `' . $root::class . '`: ' . $root->getMessage() . ')';
+    }
+
+    /**
      * Drop a leading backslash, as PHP does for a class name reference. Every
      * id is stored and looked up in this form. Never autoloads.
      */

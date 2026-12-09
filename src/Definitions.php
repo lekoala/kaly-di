@@ -90,7 +90,9 @@ final class Definitions
     /**
      * You can create the definitions with a basic array that maps ids to a class name, an object or a closure.
      *
-     * @param array<string,class-string|object> $definitions
+     * A closure value is a lazy factory: see set() for the factory signature.
+     *
+     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
      */
     public function __construct(array $definitions = [])
     {
@@ -102,7 +104,7 @@ final class Definitions
     /**
      * Pre PHP 8.4 helper for a better syntax
      *
-     * @param array<string,class-string|object> $definitions
+     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
      */
     public static function create(array $definitions = []): self
     {
@@ -259,7 +261,17 @@ final class Definitions
         $entry = $this->values[$id] ?? null;
         // If we have a closure, run it to get a string or an object
         if ($entry instanceof Closure) {
-            $entry = $entry($container);
+            try {
+                $entry = $entry($container);
+            } catch (\TypeError $e) {
+                // A first parameter the container cannot satisfy means the
+                // body never ran: the TypeError comes from this call itself.
+                $hint = self::factoryCallHint($entry, $id, $container, $e->getMessage());
+                if ($hint !== null) {
+                    throw new ContainerException($hint, 0, $e);
+                }
+                throw $e;
+            }
             if (!is_object($entry) && !is_string($entry)) {
                 throw new DefinitionException(
                     "The factory registered for `{$id}` must return an object or a class-string, "
@@ -275,7 +287,15 @@ final class Definitions
     /**
      * Add an entry
      *
-     * @param class-string|object $value
+     * A closure value is a lazy factory: it is called with the container as
+     * its only argument and must return an object or a class-string. Factory
+     * parameters are not autowired: declare the parameter as the container
+     * (`ContainerInterface`, or the concrete `Container` — the actual
+     * argument, whose `get()` is generic-typed, so `$c->get(App::class)`
+     * keeps the type of `App` where the PSR `get(): mixed` would lose it)
+     * and fetch other services with `$c->get(...)`.
+     *
+     * @param class-string|object|(Closure(Container): (class-string|object)) $value
      */
     public function set(string $id, string|object $value): self
     {
@@ -479,7 +499,10 @@ final class Definitions
      * consumer that needs a different dependency in the same container,
      * configure that consumer explicitly instead.
      *
-     * @param class-string|object $value
+     * A closure value is a factory with the same signature as for set():
+     * called with the container as its only argument, never autowired.
+     *
+     * @param class-string|object|(Closure(Container): (class-string|object)) $value
      * @param class-string|object|null $expected Guard: the id must currently be defined as this exact value
      * @param bool $resetConfiguration Clear constructor parameters and callbacks registered under $id
      */
@@ -523,7 +546,13 @@ final class Definitions
     /**
      * Provide a parameter for an entry
      *
-     * @param mixed $value Literal value or Closure(ContainerInterface) to resolve lazily
+     * A closure value is resolved lazily: it is called with the container as
+     * its only argument (`Closure(Container): mixed`) and its return value
+     * becomes the parameter value. Closure parameters are not autowired:
+     * declare the parameter as the container and fetch services with
+     * `$c->get(...)`.
+     *
+     * @param mixed $value Literal value or a lazily resolved closure
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
@@ -605,6 +634,10 @@ final class Definitions
 
     /**
      * Provide a callback to be applied after an entry has been instantiated
+     *
+     * The closure is called as `$fn($instance, $container)`: the built
+     * instance first, the container second. Callback parameters are not
+     * autowired either.
      *
      * @param string|null $name A custom name for this callback. It can therefore be overwritten.
      */
@@ -699,5 +732,38 @@ final class Definitions
         if ($this->locked) {
             throw new DefinitionException('Definitions are locked and cannot be modified.');
         }
+    }
+
+    /**
+     * Explain a factory that cannot be called with the container as its only
+     * argument, or null when the closure's first parameter accepts it.
+     *
+     * Reliable by construction: when the container does not match the first
+     * parameter type, PHP rejects the call before the closure body runs, so
+     * a TypeError from the invocation can only be this mismatch — never an
+     * error raised inside the factory.
+     */
+    private static function factoryCallHint(
+        Closure $factory,
+        string $id,
+        ContainerInterface $container,
+        string $originalMessage,
+    ): ?string {
+        $parameters = (new \ReflectionFunction($factory))->getParameters();
+        if ($parameters === [] || $parameters[0]->isVariadic()) {
+            return null;
+        }
+        $parameter = $parameters[0];
+        if (TypeMatcher::matches($container, $parameter->getType(), $parameter->getDeclaringClass())) {
+            return null;
+        }
+        $expected = (string) $parameter->getType();
+        return (
+            "The factory registered for `{$id}` cannot be called with the container as its only argument:"
+            . " its parameter #1 (\${$parameter->getName()}) expects `{$expected}`, but factories are called with"
+            . ' the container as their only argument and their parameters are not autowired.'
+            . ' Declare the parameter as `ContainerInterface` (or `Kaly\Di\Container`) and fetch other services'
+            . " with `\$c->get(...)`, for example `\$c->get(App::class)`. Original error: {$originalMessage}"
+        );
     }
 }

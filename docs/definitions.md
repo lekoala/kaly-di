@@ -33,14 +33,35 @@ $definitions
 ```
 
 A closure is a lazy factory: it is executed the first time the id is requested by
-`get()`, and its result is then shared. The closure receives the container.
+`get()`, and its result is then shared. The closure receives the container as
+its **only** argument: factory parameters are never autowired, so
+`fn (App $app)` fails — declare the parameter as the container and fetch
+services explicitly.
+
+Type the parameter as `Kaly\Di\Container` when you fetch services from it:
+that is the actual argument, and its `get()` is generic-typed, so
+`$c->get(App::class)` keeps the type of `App`. The PSR
+`ContainerInterface` also works (the closure then accepts a wider type), but
+its `get()` returns `mixed`, which loses that typing.
 
 ```php
-use Psr\Container\ContainerInterface;
+use Kaly\Di\Container;
 
-$definitions->set(LoggerInterface::class, function (ContainerInterface $c) {
+$definitions->set(LoggerInterface::class, function (Container $c) {
     return new FileLogger($c->get(Config::class));
 });
+```
+
+When a factory needs application state rather than a service it builds,
+register that state in the container once and fetch it from the factory —
+for instance Kaly's `App`, registered by the application itself:
+
+```php
+// $definitions->set(App::class, $app); // at the composition root
+
+$definitions->set(RendererInterface::class, static fn (Container $c) => new TemplateRenderer(
+    debug: $c->get(App::class)->isDebug(),
+));
 ```
 
 > `null` is not a valid definition. Concrete classes are already auto-wired, so a

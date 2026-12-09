@@ -296,9 +296,10 @@ final class Parameters
             if (count($candidates) > 1) {
                 throw new UnresolvableParameterException(
                     sprintf(
-                        'Cannot resolve required parameter #%d ($%s) of type %s: ambiguous, multiple candidates available (%s). Provide an explicit argument.',
+                        'Cannot resolve required parameter #%d ($%s)%s of type %s: ambiguous, multiple candidates available (%s). Provide an explicit argument.',
                         $parameter->getPosition(),
                         $parameter->getName(),
+                        ArgumentGuard::location($parameter),
                         self::reflectionTypeToString($parameter->getType()),
                         implode(', ', array_map(static fn(string $id): string => "`{$id}`", array_keys($candidates))),
                     ),
@@ -387,9 +388,10 @@ final class Parameters
             // outer message stays faithful to the resolution chain.
             throw new UnresolvableParameterException(
                 sprintf(
-                    'Cannot resolve parameter #%d ($%s) of type %s.',
+                    'Cannot resolve parameter #%d ($%s)%s of type %s.',
                     $parameter->getPosition(),
                     $parameter->getName(),
+                    ArgumentGuard::location($parameter),
                     (string) $parameter->getType(),
                 ),
                 0,

@@ -78,8 +78,11 @@ final class Container implements ContainerInterface
         try {
             $exists = $this->has($id);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to check `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to check `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         }
         if (!$exists) {
             throw new ReferenceNotFoundException("`{$id}` is not set");
@@ -113,8 +116,11 @@ final class Container implements ContainerInterface
             } catch (ContainerExceptionInterface $e) {
                 throw $e;
             } catch (\Throwable $e) {
-                $type = $e::class;
-                throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+                throw new ContainerException(
+                    "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                    0,
+                    $e,
+                );
             }
             return $this->instances[$id] = $instance;
         }
@@ -179,8 +185,11 @@ final class Container implements ContainerInterface
             // NotFoundExceptionInterface for the requested id itself.
             throw new ContainerException("Unable to create object `{$id}`: {$e->getMessage()}", 0, $e);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         } finally {
             unset($this->building[$id]);
         }
@@ -327,8 +336,11 @@ final class Container implements ContainerInterface
             /** @var object $instance */
             $instance = $reflection->newInstanceArgs($arguments);
         } catch (\Throwable $e) {
-            $type = $e::class;
-            throw new ContainerException("Unable to create object `{$id}`, threw exception: `{$type}`", 0, $e);
+            throw new ContainerException(
+                "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
+                0,
+                $e,
+            );
         }
 
         return $instance;

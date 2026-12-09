@@ -55,13 +55,13 @@
             "final"
         ],
         "methods": {
-            "__construct": "public function __construct(array $definitions = []) // @param array<string,class-string|object> $definitions",
+            "__construct": "public function __construct(array $definitions = []) // @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions",
             "alias": "public function alias(string $alias, string $target): Kaly\\Di\\Definitions",
             "bind": "public function bind(string $abstract, string $concrete, array $parameters = []): Kaly\\Di\\Definitions // @param class-string $abstract; @param class-string $concrete; @param array<string,mixed> $parameters",
             "bindConvention": "public function bindConvention(string $from, string $to): Kaly\\Di\\Definitions",
             "callback": "public function callback(string $id, Closure $fn, ?string $name = null): Kaly\\Di\\Definitions",
             "callbacksFor": "public function callbacksFor(string $id): array // @return array<string|int,Closure>",
-            "create": "public static function create(array $definitions = []): Kaly\\Di\\Definitions // @param array<string,class-string|object> $definitions",
+            "create": "public static function create(array $definitions = []): Kaly\\Di\\Definitions // @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions",
             "createContainer": "public function createContainer(): Kaly\\Di\\Container",
             "get": "public function get(string $id): object|string|null // @return class-string|object|null",
             "getAliases": "public function getAliases(): array // @return array<string,string>",
@@ -73,8 +73,8 @@
             "parameters": "public function parameters(string $id, mixed ...$params): Kaly\\Di\\Definitions",
             "parametersFor": "public function parametersFor(string $id): array // @return array<string,mixed>",
             "parametersFromEnv": "public function parametersFromEnv(string $class, string $prefix, ?array $env = null): Kaly\\Di\\Definitions // @param class-string $class; @param array<string, string|null>|null $env",
-            "rebind": "public function rebind(string $id, object|string $value, object|string|null $expected = null, bool $resetConfiguration = false): Kaly\\Di\\Definitions // @param class-string|object $value; @param class-string|object|null $expected",
-            "set": "public function set(string $id, object|string $value): Kaly\\Di\\Definitions // @param class-string|object $value"
+            "rebind": "public function rebind(string $id, object|string $value, object|string|null $expected = null, bool $resetConfiguration = false): Kaly\\Di\\Definitions // @param class-string|object|(Closure(Container): (class-string|object)) $value; @param class-string|object|null $expected",
+            "set": "public function set(string $id, object|string $value): Kaly\\Di\\Definitions // @param class-string|object|(Closure(Container): (class-string|object)) $value"
         }
     },
     "Kaly\\Di\\EnvParameters": {

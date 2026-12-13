@@ -7,11 +7,8 @@ namespace Kaly\Di;
 use Closure;
 
 /**
- * Configuration invariants, diagnostics and parameter-lookup helpers for
- * Definitions.
- *
- * Kept out of Definitions so that class stays within the complexity and
- * method-count thresholds; this is an implementation detail.
+ * Shared configuration invariants, diagnostics and parameter-lookup helpers
+ * used by both Definitions and Container.
  *
  * @internal
  */

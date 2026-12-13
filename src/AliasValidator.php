@@ -7,10 +7,7 @@ namespace Kaly\Di;
 use Closure;
 
 /**
- * Alias graph invariants.
- *
- * Kept out of Definitions so that class stays within the complexity and
- * method-count thresholds; this is an implementation detail.
+ * Alias graph cycle and ownership invariants.
  *
  * @internal
  */

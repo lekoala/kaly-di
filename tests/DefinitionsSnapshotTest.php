@@ -47,6 +47,21 @@ class DefinitionsSnapshotTest extends TestCase
         $this->assertSame($instance, $definitions->createContainer()->get('service'));
     }
 
+    public function testEachSnapshotConfiguresASharedInstance(): void
+    {
+        $instance = new TestObject();
+        $calls = 0;
+        $definitions = Definitions::create()
+            ->instance('service', $instance)
+            ->callback(TestObject::class, static function () use (&$calls): void {
+                $calls++;
+            });
+
+        $this->assertSame($instance, $definitions->createContainer()->get('service'));
+        $this->assertSame($instance, $definitions->createContainer()->get('service'));
+        $this->assertSame(2, $calls);
+    }
+
     public function testLockingIsNoLongerPartOfTheApi(): void
     {
         $this->assertFalse(method_exists(Definitions::class, 'lock'));

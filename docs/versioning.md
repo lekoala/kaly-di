@@ -28,12 +28,10 @@ verify a contract.
 - `Injector` (final): the constructor, `invoke()`, `make()`.
 - `Definitions` (final): configuration — `create()`, the constructor,
   `bind()`, `instance()`, `factory()`, `alias()`, `bindConvention()`,
-  `parameter()`, `parameters()`, `defaults()`, `parametersFromEnv()`,
+  `parameter()`, `parameters()`, `deferred()`, `defaults()`, `parametersFromEnv()`,
   `callback()`, `rebind()`, `remove()`, `merge()`, `createContainer()`; and the
   read API — `has()`, `definitionFor()`, `aliasFor()`, `parametersFor()`,
   `callbacksFor()`.
-- `Deferred` (final): the constructor. Its container-side evaluation is a
-  behavioral contract of `Definitions` parameters, not of `Injector`.
 - `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,
   `getParameterScalarType()`, `getParameterClassName()`,
@@ -72,11 +70,10 @@ composition; resolution never reads the environment.
   Arrays, enums, complex unions and per-parameter override maps remain
   explicit configuration.
 - Everything marked `@internal`: `Parameters`, `ArgumentGuard`, `TypeMatcher`,
-  `ReflectionCache`, `DefinitionGuard`, `DefinitionMerger`, `AliasValidator`,
-  `ConventionRule`, `FactoryDefinition`, `ServiceDelegator`, and the
-  `Definitions` plumbing (`snapshot()`, `allParametersFor()`,
-  `callbacksForClass()`, `conventionCandidates()`, `expand()`), plus
-  `Deferred::resolve()`.
+  `ReflectionCache`, `DefinitionGuard`, `AliasValidator`,
+  `ConventionRule`, `FactoryDefinition`, `Deferred`, and the
+  `Definitions` plumbing (`allParametersFor()`,
+  `callbacksForClass()`, `conventionCandidates()`, `expand()`).
 
 ## Supported versions
 

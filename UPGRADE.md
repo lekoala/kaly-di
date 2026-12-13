@@ -26,30 +26,30 @@ For an interface, `bind()` remains the normal construction mapping. Use
 now be explicit definitions, other aliases, autowirable concrete classes,
 convention-backed services, or definitions registered later.
 
-### Closures are values; use `Deferred` for container-aware parameters
+PHP silently ignores extra positional arguments passed to user-defined methods.
+Obsolete calls such as `new Definitions($entries)` and
+`Definitions::create($entries)` therefore throw an explicit migration error
+instead of producing an empty builder. Removed positional `rebind()` options
+are rejected explicitly for the same reason.
+
+### Closures are values; use `deferred()` for container-aware parameters
 
 A closure configured as a constructor parameter is now passed as a closure.
-Wrap only computations that must run against the container:
+Mark only the computations that must run against the container:
 
 ```php
-use Kaly\Di\Deferred;
-
 // Before: the closure was executed by the container
 $di->parameter(Consumer::class, 'logger', fn ($c) => $c->get(Logger::class));
 
 // After
-$di->parameter(
-    Consumer::class,
-    'logger',
-    new Deferred(fn ($c) => $c->get(Logger::class)),
-);
+$di->deferred(Consumer::class, logger: fn ($c) => $c->get(Logger::class));
 
 // A constructor that really expects a closure receives it directly
 $di->parameter(Router::class, 'handler', $handler);
 ```
 
-`Deferred` is interpreted only in parameters configured through `Definitions`;
-the independent `Injector` does not unwrap it.
+`deferred()` applies only to parameters configured through `Definitions`; the
+independent `Injector` does not perform deferred evaluation.
 
 ### Factories must return objects
 
@@ -127,7 +127,12 @@ $di->defaults(Mailer::class, port: 587, timeout: 30);
   `getParameterClassName()` and `getParameterClassNames()`, so unions with
   several object candidates do not hide their ambiguity. Existing
   `getParameterClass()` adopts the same rule and returns null for such unions
-  instead of selecting the first object candidate.
+  instead of selecting the first object candidate. A DNF branch containing an
+  intersection is ambiguous too, even when the union has only one named object
+  branch.
+- `parameters()`, `deferred()` and `defaults()` are named-argument APIs.
+  Positional values are rejected explicitly instead of being normalized into
+  parameter names that cannot match a constructor.
 - `stdClass` has no special prohibition. Like every internal PHP class it is
   never autowired, but it can be registered explicitly as an instance.
 - `Definitions::get()`, `getAliases()` and bulk raw-array accessors are

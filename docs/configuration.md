@@ -318,10 +318,9 @@ Avoid lazy configuration unless delayed resolution is actually needed:
 
 ```php
 // Avoid: hides environment I/O inside resolution
-$definitions->parameter(
+$definitions->deferred(
     NotificationComposer::class,
-    'from',
-    static fn () => getenv('NOTIFICATION_FROM'),
+    from: static fn () => getenv('NOTIFICATION_FROM'),
 );
 ```
 

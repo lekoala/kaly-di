@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Kaly\Tests;
 
 use Kaly\Di\ContainerException;
-use Kaly\Di\Deferred;
 use Kaly\Di\Definitions;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -132,8 +131,11 @@ class ResolutionStateTest extends TestCase
                 }
                 $branch->ready = true;
             })
-            ->parameter(RecoveryRoot::class, 'a', new Deferred(fn(ContainerInterface $c): object => $c->get('a')))
-            ->parameter(RecoveryRoot::class, 'b', new Deferred(fn(ContainerInterface $c): object => $c->get('b')))
+            ->deferred(
+                RecoveryRoot::class,
+                a: fn(ContainerInterface $c): object => $c->get('a'),
+                b: fn(ContainerInterface $c): object => $c->get('b'),
+            )
             ->callback(RecoveryRoot::class, function () use (&$configurations): void {
                 $configurations['root']++;
             })

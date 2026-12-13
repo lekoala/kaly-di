@@ -9,7 +9,7 @@ All notable changes to this project are documented in this file.
 - Replace polymorphic `set()` and definition arrays with explicit
   `bind()`, `instance()`, `factory()` and `alias()` registration.
 - Configured closures are literal values. Container-aware parameter evaluation
-  now requires `new Deferred(...)`.
+  now uses the explicit `Definitions::deferred()` method.
 - Service factories must return objects; returning a class-string is rejected.
 - Replace definition locking with per-container configuration snapshots:
   `lock()` and `isLocked()` are removed, while `Definitions` can keep evolving
@@ -25,7 +25,12 @@ All notable changes to this project are documented in this file.
 - Replace `Reflection::getParameterTypeName()` with
   `getParameterClassName()` and `getParameterClassNames()` so ambiguous union
   object candidates are visible; `getParameterClass()` also returns null for
-  those unions instead of selecting the first object candidate.
+  those unions instead of selecting the first object candidate, including DNF
+  unions with an intersection branch.
+- Reject obsolete positional migration forms explicitly: definition arrays
+  passed to `new Definitions()`/`Definitions::create()`, removed positional
+  `rebind()` options, and positional values in named-parameter registration
+  methods.
 - Remove the `stdClass` special case: internal classes are still never
   autowired, but explicit instances are ordinary definitions.
 - Replace the confusing `Definitions` readers with `serviceIds()`,
@@ -42,8 +47,8 @@ All notable changes to this project are documented in this file.
 - Aliases can target autowirable concrete classes, convention-backed services
   and definitions registered later; target availability is validated when the
   alias is resolved.
-- `Deferred` provides explicit container-aware evaluation for configured
-  constructor parameters, independently of the `Injector`.
+- `Definitions::deferred()` provides explicit container-aware evaluation for
+  configured constructor parameters, independently of the `Injector`.
 - `Reflection::getParameterTypes()` exposes the named and intersection types
   declared by a parameter, including union members.
 - `Reflection::getParameterScalarType()` recognizes the four classic scalar
@@ -57,6 +62,10 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Alias resolution is guarded against circular references that only appear
+  after PHP class-name canonicalization (case variants and `class_alias()`),
+  and `has()` follows an alias target consistently for exact and canonical
+  spellings.
 - Resolution failures are actionable: an unresolvable parameter now names
   its declaring class and method, and distinguishes a type that is not a
   loadable class or interface, an interface with no implementation bound, an

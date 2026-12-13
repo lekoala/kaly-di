@@ -251,11 +251,12 @@ $definitions
     ->parameters(MyClass::class, debug: true, retries: 3);
 ```
 
-`parameters()` and `defaults()` use native PHP named arguments. Their fixed
-parameter is named `$__id` so application parameters can normally use any
-application-level name. The only collision is a constructor parameter literally
-named `$__id`; use the singular `parameter($id, '__id', $value)` for that
-exceptional case.
+`parameters()`, `deferred()` and `defaults()` use native PHP named arguments.
+Their fixed parameter is named `$__id` so application parameters can normally
+use any application-level name. Positional values are rejected: without a name,
+they cannot be matched to a constructor parameter. The only collision is a
+constructor parameter literally named `$__id`; use the singular
+`parameter($id, '__id', $value)` for that exceptional literal-value case.
 
 When the values follow an environment naming convention, derive them instead
 of listing them: `parametersFromEnv()` maps the constructor parameters to
@@ -312,23 +313,30 @@ $definitions->parameter(Router::class, 'handler', $handler);
 ```
 
 To compute a parameter against the container when the consumer is constructed,
-wrap the computation in `Kaly\Di\Deferred`:
+use `deferred()`:
 
 ```php
-use Kaly\Di\Deferred;
 use Psr\Container\ContainerInterface;
 
-$definitions->parameter(
+$definitions->deferred(
     MyClass::class,
-    'db',
-    new Deferred(fn (ContainerInterface $c) => $c->get('db.connection')),
+    db: fn (ContainerInterface $c) => $c->get('db.connection'),
 );
 ```
 
-The `Deferred` closure receives the container as its only argument. It is not
-autowired, has no cache of its own, and its result is used as-is. `Deferred` is
-interpreted only in constructor parameters configured in `Definitions`; the
-`Injector` keeps its independent semantics and does not unwrap it.
+Each closure receives the container as its only argument. It is not autowired,
+has no cache of its own, and its result is used as-is. Literal and deferred
+parameters can be declared in two adjacent calls:
+
+```php
+$definitions
+    ->parameters(Pipeline::class, debug: true)
+    ->deferred(Pipeline::class, middlewares: fn (ContainerInterface $c) => buildMiddlewares($c));
+```
+
+Deferred evaluation applies only to constructor parameters configured in
+`Definitions`; the `Injector` keeps its independent semantics and never performs
+it.
 
 ### Resolution Errors
 
@@ -475,10 +483,9 @@ Rebinding an id that does not exist is an error, not a new definition: use
 > that consumer explicitly instead:
 >
 > ```php
-> $definitions->parameter(
+> $definitions->deferred(
 >     MyService::class,
->     'mailer',
->     new Deferred(fn (ContainerInterface $c) => $c->get(FakeMailer::class)),
+>     mailer: fn (ContainerInterface $c) => $c->get(FakeMailer::class),
 > );
 > ```
 
@@ -499,8 +506,14 @@ $testing = $definitions->createContainer();
 
 Configuration arrays are isolated by PHP's copy-on-write semantics. Service
 caches belong to each container. Objects registered with `instance()`, objects
-captured by factories, and objects captured by `Deferred` closures remain
+captured by factories, and objects captured by deferred closures remain
 naturally shared; they are not cloned.
+
+Callbacks follow the same distinction. Each container applies the callbacks
+from its own snapshot when it first resolves an entry. When the entry is a
+shared `instance()`, those callbacks therefore run once per container on the
+same object, and their mutations are visible across containers. Use a factory
+when each container must configure a distinct object.
 
 This replaces the previous locking lifecycle without introducing a snapshot
 architecture: the snapshot is simply a clone made by the `Container`

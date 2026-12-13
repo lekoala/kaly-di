@@ -43,7 +43,7 @@ final class Container implements ContainerInterface
         // Every container owns a configuration snapshot. The builder can keep
         // evolving and create other containers; objects registered as instances
         // are intentionally shared rather than cloned.
-        $this->definitions = $definitions === null ? new Definitions() : $definitions->snapshot();
+        $this->definitions = $definitions === null ? new Definitions() : clone $definitions;
     }
 
     /**
@@ -88,19 +88,6 @@ final class Container implements ContainerInterface
             return $this->get($canonical);
         }
 
-        // An alias delegates to its target: same instance, configured once,
-        // but it must still honor its own id when that id names a class.
-        // The type check can autoload the alias id: normalize its failures too,
-        // so get() only ever throws PSR-11 exceptions. Already normalized
-        // exceptions (Kaly or third-party) keep their type, except a
-        // NotFoundExceptionInterface: has($id) already passed, so a nested
-        // miss must not pose as this id being missing.
-        $aliasTarget = $this->definitions->aliasFor($id);
-        if ($aliasTarget !== null) {
-            $instance = ServiceDelegator::resolve($this, $id, $aliasTarget);
-            return $this->instances[$id] = $instance;
-        }
-
         return $this->resolve($id);
     }
 
@@ -141,11 +128,25 @@ final class Container implements ContainerInterface
         $this->building[$id] = true;
 
         try {
-            // A cached instance does not exist yet: build, configure and cache it
-            $instance = $this->build($id);
-            DefinitionGuard::assertMatchesClassId($instance, $id);
-            // Callbacks run only once since instances are cached
-            $this->configure($instance, $id);
+            $aliasTarget = $this->definitions->aliasFor($id);
+            if ($aliasTarget !== null) {
+                // An alias is a resolution frame too: canonical spellings can make
+                // a target delegate back to this id without being an alias-cycle
+                // detectable from the raw configuration map. The marker above is
+                // therefore required before delegating. Configuration still runs
+                // only on the target; the alias never gets callbacks of its own.
+                // The catch blocks below already preserve the PSR-11 boundary:
+                // a nested miss is a failure of this configured entry, not a
+                // NotFound for the originally requested id.
+                $instance = $this->get($aliasTarget);
+                DefinitionGuard::assertMatchesClassId($instance, $id);
+            } else {
+                // A cached instance does not exist yet: build, configure and cache it
+                $instance = $this->build($id);
+                DefinitionGuard::assertMatchesClassId($instance, $id);
+                // Callbacks run only once since instances are cached
+                $this->configure($instance, $id);
+            }
             // Nothing is cached before configure(): a failed resolution leaves
             // the failed service uncached (no rollback of already-built
             // dependencies, side effects or provided instances).
@@ -190,9 +191,25 @@ final class Container implements ContainerInterface
      * container itself are never auto-wired: they must be defined. For a
      * concrete class, `has()` only reports that the class itself is
      * instantiable: resolving its constructor arguments may still fail in
-     * `get()`.
+     * `get()`. An alias follows its target's availability; a circular alias
+     * chain is existing configuration and fails explicitly in `get()`, like a
+     * constructor cycle.
      */
     public function has(string $id): bool
+    {
+        return $this->hasEntry($id, []);
+    }
+
+    /**
+     * Availability lookup carrying the alias chain already visited.
+     *
+     * A cyclic alias chain reports existing configuration, like a constructor
+     * cycle does: get() then fails explicitly in the circular guard instead of
+     * pretending that no entry was ever declared.
+     *
+     * @param array<string,true> $seen
+     */
+    private function hasEntry(string $id, array $seen): bool
     {
         // A cached instance implies availability. Configuration is snapshotted at
         // construction, so this fast path can never disagree with the checks
@@ -200,26 +217,39 @@ final class Container implements ContainerInterface
         if (array_key_exists($id, $this->instances)) {
             return true;
         }
-        // There is an explicit definition for it. An alias is available only
-        // when its target is available (an explicit service or an autowirable
-        // concrete class); cycles are rejected at configuration time.
+
         if ($this->definitions->has($id)) {
-            $target = $this->definitions->aliasFor($id);
-            return $target === null || $this->has($target);
+            $definitionId = DefinitionGuard::normalizeId($id);
+        } else {
+            $class = ReflectionCache::canonicalName($id);
+            if ($class === null) {
+                return false;
+            }
+            if ($this->definitions->has($class)) {
+                $definitionId = $class;
+            } else {
+                // Conventions only apply to existing interfaces; concrete classes
+                // keep the autowiring path below untouched.
+                if (ConventionRule::matches($this->definitions, $class)) {
+                    return true;
+                }
+                return self::isAutowirable($class);
+            }
         }
-        $class = ReflectionCache::canonicalName($id);
-        if ($class === null) {
-            return false;
-        }
-        if ($this->definitions->has($class)) {
+
+        // An alias is available only when its target is available. This applies
+        // both to the exact spelling and to a spelling resolved through the
+        // canonical class name, so case variants and class_alias() names cannot
+        // bypass target validation.
+        $target = $this->definitions->aliasFor($definitionId);
+        if ($target === null) {
             return true;
         }
-        // Conventions only apply to existing interfaces; concrete classes
-        // keep the autowiring path below untouched.
-        if (ConventionRule::matches($this->definitions, $class)) {
+        if (array_key_exists($definitionId, $seen)) {
             return true;
         }
-        return self::isAutowirable($class);
+        $seen[$definitionId] = true;
+        return $this->hasEntry($target, $seen);
     }
 
     /**

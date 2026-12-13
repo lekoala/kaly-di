@@ -37,15 +37,6 @@
             "Throwable"
         ]
     },
-    "Kaly\\Di\\Deferred": {
-        "kind": "class",
-        "modifiers": [
-            "final"
-        ],
-        "methods": {
-            "__construct": "public function __construct(Closure $factory)"
-        }
-    },
     "Kaly\\Di\\DefinitionException": {
         "kind": "class",
         "modifiers": [
@@ -74,6 +65,7 @@
             "create": "public static function create(): Kaly\\Di\\Definitions",
             "createContainer": "public function createContainer(): Kaly\\Di\\Container",
             "defaults": "public function defaults(string $__id, mixed ...$params): Kaly\\Di\\Definitions",
+            "deferred": "public function deferred(string $__id, Closure ...$params): Kaly\\Di\\Definitions",
             "definitionFor": "public function definitionFor(string $id): object|string|null // @return class-string|object|null",
             "factory": "public function factory(string $id, Closure $factory): Kaly\\Di\\Definitions",
             "has": "public function has(string $id): bool",

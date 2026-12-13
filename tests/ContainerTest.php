@@ -7,7 +7,6 @@ namespace Kaly\Tests;
 use Kaly\Di\CircularReferenceException;
 use Kaly\Di\Container;
 use Kaly\Di\ContainerException;
-use Kaly\Di\Deferred;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
 use Kaly\Di\ReferenceNotFoundException;
@@ -359,9 +358,7 @@ class ContainerTest extends TestCase
         $definitions = Definitions::create()
             ->factory(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
             ->factory('backupDb', fn(): \PDO => new PDO('sqlite::memory:'))
-            ->parameter(TestObjectTwoPdosVal::class, 'backupDb', new Deferred(
-                fn(ContainerInterface $c) => $c->get('backupDb'),
-            ));
+            ->deferred(TestObjectTwoPdosVal::class, backupDb: fn(ContainerInterface $c) => $c->get('backupDb'));
 
         $di = new Container($definitions);
         $inst = $di->get(TestObjectTwoPdosVal::class);
@@ -517,13 +514,11 @@ class ContainerTest extends TestCase
     {
         $resolved = false;
         $definitions = Definitions::create()
-            ->bind(TestInterface::class, TestObject6::class, [
-                'v' => new Deferred(static function () use (&$resolved): string {
-                    $resolved = true;
-                    return 'first';
-                }),
-                'v2' => 'from binding',
-            ])
+            ->bind(TestInterface::class, TestObject6::class, ['v2' => 'from binding'])
+            ->deferred(TestInterface::class, v: static function () use (&$resolved): string {
+                $resolved = true;
+                return 'first';
+            })
             ->bind(TestAltInterface::class, TestObject6::class, ['v' => 'alt'])
             ->parameters(TestObject6::class, v: 'default', v2: 'v2', arr: [])
             ->parameters(TestInterface::class, v2: 'from parameters');

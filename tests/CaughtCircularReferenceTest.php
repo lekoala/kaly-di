@@ -6,7 +6,6 @@ namespace Kaly\Tests;
 
 use Kaly\Di\CircularReferenceException;
 use Kaly\Di\ContainerException;
-use Kaly\Di\Deferred;
 use Kaly\Di\Definitions;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -136,15 +135,12 @@ class CaughtCircularReferenceTest extends TestCase
             });
         }
         $definitions
-            ->parameter(ReentrantService::class, 'value', new Deferred(function (ContainerInterface $c) use (
-                $stage,
-                $probe,
-            ): string {
+            ->deferred(ReentrantService::class, value: function (ContainerInterface $c) use ($stage, $probe): string {
                 if ($stage === 'parameter') {
                     $probe($c);
                 }
                 return 'configured';
-            }))
+            })
             ->callback(ReentrantService::class, function (ReentrantService $instance, ContainerInterface $c) use (
                 &$configurations,
                 $stage,

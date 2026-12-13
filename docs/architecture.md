@@ -272,6 +272,11 @@ $definitions->instance(Foo::class, new Foo());
 $definitions->factory(Foo::class, fn () => new Foo());
 ```
 
+Callbacks are part of each container's configuration snapshot, but a shared
+`instance()` remains one object: every container applies its own callbacks to
+that same object on first resolution. Their mutations are therefore visible
+across containers. Use a factory when each container needs a distinct object.
+
 ### `has()` reports known or instantiable entries
 
 `Container::has($id)` returns true for:

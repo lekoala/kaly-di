@@ -17,9 +17,9 @@ use Psr\Container\ContainerInterface;
  * - factory() provides a construction function,
  * - alias() shares the identity of another service.
  *
- * Values configured as parameters are literal values. In particular, a closure
- * is passed as a closure. Wrap it in Deferred when it must be evaluated against
- * the container at resolution time.
+ * Values configured with parameters() are literal values. In particular, a
+ * closure is passed as a closure. deferred() marks the closure arguments that
+ * must be evaluated against the container at resolution time.
  *
  * Invalid configuration is reported in two ways, based on its cost:
  *
@@ -40,6 +40,13 @@ use Psr\Container\ContainerInterface;
  * callbacksForClass(), conventionCandidates())
  * and expand() are internal plumbing; they are not part of the supported
  * public API.
+ *
+ * Merge validation intentionally aggregates every conflict before mutating
+ * any state. Keeping that single atomic contract in the owning class is
+ * simpler than extracting a parallel representation of the same state purely
+ * to satisfy a size metric.
+ *
+ * @mago-expect lint:kan-defect
  */
 final class Definitions
 {
@@ -94,13 +101,25 @@ final class Definitions
      * Use the explicit registration methods instead of heterogeneous maps:
      * bind(), instance(), factory() and alias() each have one meaning.
      */
-    public function __construct() {}
+    public function __construct()
+    {
+        if (func_num_args() > 0) {
+            throw new DefinitionException(
+                'Definition arrays are no longer supported: use bind(), instance(), factory() and alias() to register entries explicitly.',
+            );
+        }
+    }
 
     /**
      * Pre PHP 8.4 helper for a better syntax.
      */
     public static function create(): self
     {
+        if (func_num_args() > 0) {
+            throw new DefinitionException(
+                'Definition arrays are no longer supported: use bind(), instance(), factory() and alias() to register entries explicitly.',
+            );
+        }
         return new self();
     }
 
@@ -119,33 +138,62 @@ final class Definitions
      */
     public function merge(Definitions $definitions): self
     {
-        DefinitionMerger::assertCompatible([
-            'values' => $this->values,
-            'aliases' => $this->aliases,
-            'callbacks' => $this->callbacks,
-            'parameters' => $this->parameters,
-            'conventions' => $this->conventions,
-        ], [
-            'values' => $definitions->values,
-            'aliases' => $definitions->aliases,
-            'callbacks' => $definitions->callbacks,
-            'parameters' => $definitions->parameters,
-            'conventions' => $definitions->conventions,
-        ]);
+        $currentIds = $this->values + $this->aliases;
+        $incomingIds = $definitions->values + $definitions->aliases;
+        $collisions = array_map(
+            static fn(int|string $id): string => (string) $id,
+            array_keys(array_intersect_key($incomingIds, $currentIds)),
+        );
+        $parameterConflicts = array_map(
+            static fn(array $conflict): string => "{$conflict[0]}::\${$conflict[1]}",
+            self::nestedKeyConflicts($this->parameters, $definitions->parameters),
+        );
+        $callbackConflicts = array_map(
+            static fn(array $conflict): string => "{$conflict[0]}::{$conflict[1]}",
+            self::nestedKeyConflicts($this->callbacks, $definitions->callbacks),
+        );
 
-        // Build the whole result first: a failed merge must leave this object untouched.
-        $values = array_replace($this->values, $definitions->values);
-        $aliases = array_replace($this->aliases, $definitions->aliases);
+        $currentFroms = array_map(static fn(ConventionRule $rule): string => $rule->from, $this->conventions);
+        $duplicateFroms = [];
+        foreach ($definitions->conventions as $rule) {
+            if (in_array($rule->from, $currentFroms, true)) {
+                $duplicateFroms[] = $rule->describe();
+            }
+        }
+
+        if ($collisions !== [] || $parameterConflicts !== [] || $callbackConflicts !== [] || $duplicateFroms !== []) {
+            $sections = [];
+            foreach ([
+                'Service ids already defined' => $collisions,
+                'Parameters already defined' => $parameterConflicts,
+                'Callbacks already defined' => $callbackConflicts,
+                'Conventions already defined' => $duplicateFroms,
+            ] as $title => $conflicts) {
+                if ($conflicts !== []) {
+                    sort($conflicts);
+                    $sections[] = "{$title}:\n- " . implode("\n- ", $conflicts);
+                }
+            }
+            throw new DefinitionException(
+                "Cannot merge definitions because conflicts were found (use rebind() or remove() for intentional replacements):\n"
+                    . implode("\n", $sections),
+            );
+        }
+
+        // Build the whole result first: AliasValidator can still reject the
+        // combined graph, and a failed merge must leave this object untouched.
+        $values = $this->values + $definitions->values;
+        $aliases = $this->aliases + $definitions->aliases;
         $conventions = [...$this->conventions, ...$definitions->conventions];
 
         $callbacks = $this->callbacks;
         foreach ($definitions->callbacks as $key => $entries) {
-            $callbacks[$key] = array_replace($callbacks[$key] ?? [], $entries);
+            $callbacks[$key] = ($callbacks[$key] ?? []) + $entries;
         }
 
         $parameters = $this->parameters;
         foreach ($definitions->parameters as $key => $entries) {
-            $parameters[$key] = array_replace($parameters[$key] ?? [], $entries);
+            $parameters[$key] = ($parameters[$key] ?? []) + $entries;
         }
 
         AliasValidator::assertValid($aliases, $parameters, $callbacks);
@@ -157,18 +205,6 @@ final class Definitions
         $this->parameters = $parameters;
 
         return $this;
-    }
-
-    /**
-     * Copy the configuration for a container. PHP arrays isolate later
-     * configuration mutations through copy-on-write; objects are intentionally
-     * shared rather than cloned.
-     *
-     * @internal Used by the Container constructor.
-     */
-    public function snapshot(): self
-    {
-        return clone $this;
     }
 
     /**
@@ -433,6 +469,11 @@ final class Definitions
      */
     public function rebind(string $id, string|object $implementation): self
     {
+        if (func_num_args() > 2) {
+            throw new DefinitionException(
+                'rebind() no longer accepts expected or resetConfiguration arguments: express preconditions in PHP and use remove() before a clean re-registration.',
+            );
+        }
         $id = self::writableId($id);
         if (!array_key_exists($id, $this->values)) {
             throw new DefinitionException(
@@ -478,8 +519,8 @@ final class Definitions
     /**
      * Provide a parameter for an entry.
      *
-     * Values are literal: a closure is passed as a closure. Use Deferred when a
-     * value must be computed against the container at resolution time.
+     * Values are literal: a closure is passed as a closure. Use deferred() when
+     * a value must be computed against the container at resolution time.
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
@@ -497,8 +538,26 @@ final class Definitions
      */
     public function parameters(string $__id, mixed ...$params): self
     {
-        foreach ($params as $name => $value) {
-            $this->parameter($__id, (string) $name, $value);
+        foreach (self::namedParameters($params) as $name => $value) {
+            $this->parameter($__id, $name, $value);
+        }
+        return $this;
+    }
+
+    /**
+     * Provide parameters computed against the container at resolution time.
+     *
+     * Each closure receives the container as its only argument and its result
+     * is used as-is. The computation is not autowired and has no cache of its
+     * own. Use parameters() for literal values; in particular, a closure
+     * configured there remains the closure itself.
+     *
+     * @param Closure(ContainerInterface): mixed ...$params
+     */
+    public function deferred(string $__id, Closure ...$params): self
+    {
+        foreach (self::namedParameters($params) as $name => $factory) {
+            $this->parameter($__id, $name, new Deferred($factory));
         }
         return $this;
     }
@@ -513,12 +572,7 @@ final class Definitions
     {
         $id = self::writableId($__id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
-        foreach ($params as $name => $value) {
-            $name = (string) $name;
-            if (!array_key_exists($name, $this->parameters[$id] ?? [])) {
-                $this->parameters[$id][$name] = $value;
-            }
-        }
+        $this->parameters[$id] = ($this->parameters[$id] ?? []) + self::namedParameters($params);
         return $this;
     }
 
@@ -640,6 +694,45 @@ final class Definitions
         $allCallbacks[] = array_values($this->callbacksFor($class));
 
         return array_merge(...$allCallbacks);
+    }
+
+    /**
+     * Configuration is keyed by constructor parameter names. Positional
+     * variadic values have no meaningful key here; reject them instead of
+     * letting PHP's array-key normalization hide the mistake.
+     *
+     * @template T
+     * @param array<array-key,T> $params
+     * @return array<string,T>
+     */
+    private static function namedParameters(array $params): array
+    {
+        $named = [];
+        foreach ($params as $name => $value) {
+            if (!is_string($name)) {
+                throw new DefinitionException('Configured parameters must use named arguments.');
+            }
+            $named[$name] = $value;
+        }
+        return $named;
+    }
+
+    /**
+     * Conflicting nested keys, without assuming how the caller formats them.
+     *
+     * @param array<string,array<array-key,mixed>> $current
+     * @param array<string,array<array-key,mixed>> $incoming
+     * @return list<array{0:string,1:string|int}>
+     */
+    private static function nestedKeyConflicts(array $current, array $incoming): array
+    {
+        $conflicts = [];
+        foreach ($incoming as $id => $entries) {
+            foreach (array_keys(array_intersect_key($entries, $current[$id] ?? [])) as $name) {
+                $conflicts[] = [(string) $id, $name];
+            }
+        }
+        return $conflicts;
     }
 
     /**

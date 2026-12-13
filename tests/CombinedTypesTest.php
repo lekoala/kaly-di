@@ -6,7 +6,6 @@ namespace Kaly\Tests;
 
 use InvalidArgumentException;
 use Kaly\Di\Container;
-use Kaly\Di\Deferred;
 use Kaly\Di\Definitions;
 use Kaly\Di\Injector;
 use Kaly\Di\UnresolvableParameterException;
@@ -173,9 +172,7 @@ class CombinedTypesTest extends TestCase
             ->parameter(TestObject6::class, 'v', 'test')
             ->parameter(TestObject6::class, 'v2', 'test2')
             ->parameter(TestObject6::class, 'arr', [])
-            ->parameter(TestZIntersectionClass::class, 'v', new Deferred(
-                fn(ContainerInterface $c) => $c->get(TestObject6::class),
-            ))
+            ->deferred(TestZIntersectionClass::class, v: fn(ContainerInterface $c) => $c->get(TestObject6::class))
             ->createContainer();
 
         $inst = $container->get(TestZIntersectionClass::class);

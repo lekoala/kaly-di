@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kaly\Tests;
 
 use Kaly\Di\AliasValidator;
+use Kaly\Di\CircularReferenceException;
 use Kaly\Di\ContainerException;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
@@ -56,6 +57,70 @@ class AliasTest extends TestCase
         $container = $definitions->createContainer();
 
         $this->assertSame($container->get('service'), $container->get('b'));
+    }
+
+    public function testCanonicalAliasTargetIsCircularInsteadOfUnboundedRecursion(): void
+    {
+        require_once __DIR__ . '/fixtures/CanonicalAliasGlobals.php';
+
+        $container = Definitions::create()
+            ->alias(\GlobalCanonicalAliasInterface::class, 'globalcanonicalaliasinterface')
+            ->createContainer();
+
+        $this->assertTrue($container->has(\GlobalCanonicalAliasInterface::class));
+        $this->assertTrue($container->has('globalcanonicalaliasinterface'));
+        $this->expectException(CircularReferenceException::class);
+        $container->get(\GlobalCanonicalAliasInterface::class);
+    }
+
+    public function testCanonicalAliasSpellingFollowsMissingTargetAvailability(): void
+    {
+        require_once __DIR__ . '/fixtures/CanonicalAliasGlobals.php';
+
+        $container = Definitions::create()
+            ->alias(\GlobalCanonicalAliasInterface::class, 'missing-target')
+            ->createContainer();
+
+        $this->assertFalse($container->has(\GlobalCanonicalAliasInterface::class));
+        $this->assertFalse($container->has('globalcanonicalaliasinterface'));
+        foreach ([\GlobalCanonicalAliasInterface::class, 'globalcanonicalaliasinterface'] as $id) {
+            try {
+                $container->get($id);
+                $this->fail('Expected the missing target to be reported');
+            } catch (ReferenceNotFoundException $e) {
+                $this->assertStringContainsString($id, $e->getMessage());
+            }
+        }
+    }
+
+    public function testExactForwardTargetWinsOverCanonicalSpelling(): void
+    {
+        require_once __DIR__ . '/fixtures/CanonicalAliasGlobals.php';
+
+        $instance = new \GlobalCanonicalAliasImplementation();
+        $container = Definitions::create()
+            ->alias(\GlobalCanonicalAliasInterface::class, 'globalcanonicalaliasinterface')
+            ->instance('globalcanonicalaliasinterface', $instance)
+            ->createContainer();
+
+        $this->assertTrue($container->has(\GlobalCanonicalAliasInterface::class));
+        $this->assertTrue($container->has('globalcanonicalaliasinterface'));
+        $this->assertSame($instance, $container->get(\GlobalCanonicalAliasInterface::class));
+        $this->assertSame($instance, $container->get('globalcanonicalaliasinterface'));
+    }
+
+    public function testClassAliasTargetCanonicalizesIntoCircularReference(): void
+    {
+        if (!class_exists('KalyDiTestObjectAlias', false)) {
+            class_alias(TestObject::class, 'KalyDiTestObjectAlias');
+        }
+
+        $container = Definitions::create()->alias(TestObject::class, 'KalyDiTestObjectAlias')->createContainer();
+
+        $this->assertTrue($container->has(TestObject::class));
+        $this->assertTrue($container->has('kalyditestobjectalias'));
+        $this->expectException(CircularReferenceException::class);
+        $container->get(TestObject::class);
     }
 
     public function testAliasTargetsAreValidatedAtResolutionTime(): void
@@ -338,6 +403,26 @@ class AliasTest extends TestCase
         $container = $base->createContainer();
 
         $this->assertSame($container->get('service'), $container->get('a499'));
+    }
+
+    public function testCanonicalAliasGuardWorksWithAssertionsDisabled(): void
+    {
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'zend.assertions=-1', __DIR__ . '/fixtures/alias_canonical_assertions_disabled.php'],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $this->assertIsResource($process);
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+
+        $this->assertSame(0, $exitCode, (string) $stderr);
+        $this->assertSame("ok\n", $stdout);
+        $this->assertSame('', $stderr);
     }
 
     public function testMergeCarriesANumericAlias(): void

@@ -7,7 +7,6 @@ namespace Kaly\Tests;
 use Kaly\Di\CircularReferenceException;
 use Kaly\Di\Container;
 use Kaly\Di\ContainerException;
-use Kaly\Di\Deferred;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
 use Kaly\Di\Injector;
@@ -316,9 +315,9 @@ class ContractTest extends TestCase
 
     public function testDeferredConfiguredParameterPreservesTheOuterPath(): void
     {
-        $definitions = Definitions::create()->parameter(TestNestedRoot::class, 'middle', new Deferred(
-            fn(ContainerInterface $c) => $c->get(TestNestedMiddle::class),
-        ));
+        $definitions = Definitions::create()->deferred(TestNestedRoot::class, middle: fn(
+            ContainerInterface $c,
+        ) => $c->get(TestNestedMiddle::class));
         $di = new Container($definitions);
 
         try {

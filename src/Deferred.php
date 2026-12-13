@@ -8,11 +8,14 @@ use Closure;
 use Psr\Container\ContainerInterface;
 
 /**
- * Explicit marker for a parameter value resolved when its service is built.
+ * Internal marker for a parameter value resolved when its service is built.
  *
- * Values are otherwise literal: closures configured as parameters are passed
- * as closures. Wrap a computation in Deferred only when it must be evaluated
- * against the container at resolution time.
+ * Values configured with Definitions::parameters() are literal values: closures
+ * are passed as closures. This wrapper only distinguishes the computations that
+ * Definitions::deferred() explicitly marked for evaluation against the container
+ * while the consuming object is being built.
+ *
+ * @internal Runtime representation of Definitions::deferred().
  */
 final class Deferred
 {

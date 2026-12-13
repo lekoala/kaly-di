@@ -117,13 +117,22 @@ final class Reflection
      *
      * Unlike reading the first member of a union, this method never hides an
      * ambiguity: `Foo|Bar` returns null and the caller must choose explicitly.
+     * A union containing an intersection branch (a DNF type) is ambiguous too,
+     * even when its only named object branch is unambiguous on its own.
      *
      * @return class-string|null
      */
     public static function getParameterClassName(ReflectionParameter $param): ?string
     {
+        $hasIntersection = false;
+        foreach (self::getParameterTypes($param) as $type) {
+            if ($type instanceof ReflectionIntersectionType) {
+                $hasIntersection = true;
+                break;
+            }
+        }
         $names = self::getParameterClassNames($param);
-        return count($names) === 1 ? $names[0] : null;
+        return count($names) === 1 && !$hasIntersection ? $names[0] : null;
     }
 
     /**

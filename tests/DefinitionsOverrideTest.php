@@ -129,6 +129,16 @@ class DefinitionsOverrideTest extends TestCase
         $this->assertSame($replacement, $def->definitionFor('service'));
     }
 
+    public function testRebindRejectsRemovedPositionalOptions(): void
+    {
+        $definitions = Definitions::create()->instance('service', new TestObject());
+
+        $this->expectException(DefinitionException::class);
+        $this->expectExceptionMessage('no longer accepts expected or resetConfiguration');
+
+        $definitions->rebind('service', new TestObject(), null, true);
+    }
+
     public function testRebindWithAClosureUsesItAsTheServiceInstance(): void
     {
         $closure = static fn(): string => 'service value';

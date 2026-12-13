@@ -7,7 +7,6 @@ namespace Kaly\Tests;
 use Closure;
 use InvalidArgumentException;
 use Kaly\Di\ContainerException;
-use Kaly\Di\Deferred;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
 use Kaly\Di\UnresolvableParameterException;
@@ -44,10 +43,10 @@ class ConfiguredParametersTest extends TestCase
     public function testConfiguredParametersAfterAClosureAreResolved(): void
     {
         $container = Definitions::create()
-            ->parameter(TestObject5::class, 'v', new Deferred(fn(): string => 'from closure'))
+            ->deferred(TestObject5::class, v: fn(): string => 'from closure')
             ->parameter(TestObject5::class, 'v2', 'after closure')
             ->parameter(TestObject5::class, 'arr', ['configured'])
-            ->parameter(TestObject5::class, 'v3', new Deferred(fn(): string => 'last closure'))
+            ->deferred(TestObject5::class, v3: fn(): string => 'last closure')
             ->createContainer();
 
         $instance = $container->get(TestObject5::class);
@@ -63,16 +62,14 @@ class ConfiguredParametersTest extends TestCase
     {
         $failure = null;
         $container = Definitions::create()
-            ->parameter(TestNestedRoot::class, 'middle', new Deferred(function (ContainerInterface $c) use (
-                &$failure,
-            ): object {
+            ->deferred(TestNestedRoot::class, middle: function (ContainerInterface $c) use (&$failure): object {
                 try {
                     return $c->get(TestNestedMiddle::class);
                 } catch (UnresolvableParameterException $e) {
                     $failure = $e;
                     throw $e;
                 }
-            }))
+            })
             ->createContainer();
 
         try {
@@ -251,10 +248,8 @@ class ConfiguredParametersTest extends TestCase
     public function testUnknownBindingParametersAreRejectedBeforeDeferredValuesRun(): void
     {
         $container = Definitions::create()
-            ->bind(TestQueueJob::class, TestQueueWorker::class, [
-                'queue' => new Deferred(fn() => $this->fail('The deferred parameter must not run')),
-                'queeu' => 'invalid',
-            ])
+            ->bind(TestQueueJob::class, TestQueueWorker::class, ['queeu' => 'invalid'])
+            ->deferred(TestQueueJob::class, queue: fn() => $this->fail('The deferred parameter must not run'))
             ->createContainer();
 
         $this->expectException(DefinitionException::class);
@@ -273,12 +268,10 @@ class ConfiguredParametersTest extends TestCase
     {
         $ran = false;
         $container = Definitions::create()
-            ->parameter(TestReferenceParameter::class, 'value', new Deferred(function (ContainerInterface $c) use (
-                &$ran,
-            ): int {
+            ->deferred(TestReferenceParameter::class, value: function (ContainerInterface $c) use (&$ran): int {
                 $ran = true;
                 return 42;
-            }))
+            })
             ->createContainer();
 
         try {

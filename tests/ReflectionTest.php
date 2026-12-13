@@ -9,6 +9,8 @@ use Kaly\Di\Container;
 use Kaly\Di\Injector;
 use Kaly\Di\Reflection;
 use Kaly\Tests\Mocks\ReflTestMock;
+use Kaly\Tests\Mocks\ReflTestMockInterface1;
+use Kaly\Tests\Mocks\ReflTestMockInterface2;
 use Kaly\Tests\Mocks\TestAmbiguousArg;
 use Kaly\Tests\Mocks\TestInterface;
 use Kaly\Tests\Mocks\TestObject;
@@ -26,6 +28,13 @@ trait ReflectionTestTrait {}
 enum ReflectionTestEnum
 {
     case A;
+}
+
+class ReflectionTestDnfArg
+{
+    public function __construct(
+        public (ReflTestMockInterface1&ReflTestMockInterface2)|TestObject $v,
+    ) {}
 }
 
 class ReflectionTest extends TestCase
@@ -312,5 +321,13 @@ class ReflectionTest extends TestCase
             Reflection::getParameterClassNames($ambiguous),
         );
         $this->assertNull(Reflection::getParameterClassName($ambiguous));
+
+        // A DNF branch that is an intersection makes the object type ambiguous:
+        // the other named branch is not the unique object type of the parameter.
+        $dnf = (new ReflectionClass(ReflectionTestDnfArg::class))->getConstructor()?->getParameters()[0];
+        $this->assertNotNull($dnf);
+        $this->assertSame([TestObject::class], Reflection::getParameterClassNames($dnf));
+        $this->assertNull(Reflection::getParameterClassName($dnf));
+        $this->assertNull(Reflection::getParameterClass($dnf));
     }
 }

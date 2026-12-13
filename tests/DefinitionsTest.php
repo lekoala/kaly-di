@@ -6,6 +6,7 @@ namespace Kaly\Tests;
 
 use AssertionError;
 use Kaly\Di\Container;
+use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
 use Kaly\Tests\Mocks\TestAltInterface;
 use Kaly\Tests\Mocks\TestApp;
@@ -33,6 +34,22 @@ class DefinitionsTestTechnicalParameterMock
 
 class DefinitionsTest extends TestCase
 {
+    public function testConstructorRejectsLegacyDefinitionArrays(): void
+    {
+        $this->expectException(DefinitionException::class);
+        $this->expectExceptionMessage('Definition arrays are no longer supported');
+
+        new Definitions(['service' => TestObject::class]);
+    }
+
+    public function testCreateRejectsLegacyDefinitionArrays(): void
+    {
+        $this->expectException(DefinitionException::class);
+        $this->expectExceptionMessage('Definition arrays are no longer supported');
+
+        Definitions::create(['service' => TestObject::class]);
+    }
+
     public function testCreateUsesExplicitRegistrations(): void
     {
         $def = Definitions::create()->bind(TestInterface::class, TestObject::class)->bind('app', TestObject::class);
@@ -248,6 +265,23 @@ class DefinitionsTest extends TestCase
         $this->assertArrayHasKey('param2', $def->parametersFor(TestObject::class));
         $this->assertEquals('value1', $def->parametersFor(TestObject::class)['param1']);
         $this->assertEquals('value2', $def->parametersFor(TestObject::class)['param2']);
+    }
+
+    public function testNamedParameterMethodsRejectPositionalValues(): void
+    {
+        $calls = [
+            'parameters' => fn() => Definitions::create()->parameters(TestObject::class, 'value'),
+            'deferred' => fn() => Definitions::create()->deferred(TestObject::class, static fn(): string => 'value'),
+            'defaults' => fn() => Definitions::create()->defaults(TestObject::class, 'value'),
+        ];
+        foreach ($calls as $method => $call) {
+            try {
+                $call();
+                $this->fail("Expected {$method}() to reject a positional value");
+            } catch (DefinitionException $e) {
+                $this->assertStringContainsString('Configured parameters must use named arguments', $e->getMessage());
+            }
+        }
     }
 
     public function testAllParametersForGivesPriorityToId(): void

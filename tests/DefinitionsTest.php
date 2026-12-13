@@ -24,6 +24,13 @@ abstract class DefinitionsTestAbstract {}
 
 final class DefinitionsTestConcrete extends DefinitionsTestAbstract {}
 
+class DefinitionsTestTechnicalParameterMock
+{
+    public function __construct(
+        public string $__id,
+    ) {}
+}
+
 class DefinitionsTest extends TestCase
 {
     public function testCreateUsesExplicitRegistrations(): void
@@ -160,6 +167,15 @@ class DefinitionsTest extends TestCase
         $def2 = Definitions::create();
         $def2->bind(DefinitionsTestAbstract::class, DefinitionsTestConcrete::class);
         $this->assertEquals(DefinitionsTestConcrete::class, $def2->definitionFor(DefinitionsTestAbstract::class));
+    }
+
+    public function testBindParametersAreTargetArgumentsRatherThanMethodNamedArguments(): void
+    {
+        $container = Definitions::create()->bind('service', DefinitionsTestTechnicalParameterMock::class, [
+            '__id' => 'configured',
+        ])->createContainer();
+
+        $this->assertSame('configured', $container->get('service')->__id);
     }
 
     public function testContainerInterfaceCanBeUsedAsDefinitionId(): void

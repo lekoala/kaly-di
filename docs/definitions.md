@@ -251,8 +251,11 @@ $definitions
     ->parameters(MyClass::class, debug: true, retries: 3);
 ```
 
-`parameters()` uses native PHP named arguments. Its fixed parameter is named
-`$__id` so application parameters can normally use any application-level name.
+`parameters()` and `defaults()` use native PHP named arguments. Their fixed
+parameter is named `$__id` so application parameters can normally use any
+application-level name. The only collision is a constructor parameter literally
+named `$__id`; use the singular `parameter($id, '__id', $value)` for that
+exceptional case.
 
 When the values follow an environment naming convention, derive them instead
 of listing them: `parametersFromEnv()` maps the constructor parameters to

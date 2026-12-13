@@ -24,7 +24,8 @@ All notable changes to this project are documented in this file.
   native return types.
 - Replace `Reflection::getParameterTypeName()` with
   `getParameterClassName()` and `getParameterClassNames()` so ambiguous union
-  object candidates are visible.
+  object candidates are visible; `getParameterClass()` also returns null for
+  those unions instead of selecting the first object candidate.
 - Remove the `stdClass` special case: internal classes are still never
   autowired, but explicit instances are ordinary definitions.
 - Replace the confusing `Definitions` readers with `serviceIds()`,

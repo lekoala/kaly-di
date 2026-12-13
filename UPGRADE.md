@@ -125,7 +125,9 @@ $di->defaults(Mailer::class, port: 587, timeout: 30);
   target parameters with those names now work naturally.
 - `Reflection::getParameterTypeName()` is replaced by
   `getParameterClassName()` and `getParameterClassNames()`, so unions with
-  several object candidates do not hide their ambiguity.
+  several object candidates do not hide their ambiguity. Existing
+  `getParameterClass()` adopts the same rule and returns null for such unions
+  instead of selecting the first object candidate.
 - `stdClass` has no special prohibition. Like every internal PHP class it is
   never autowired, but it can be registered explicitly as an instance.
 - `Definitions::get()`, `getAliases()` and bulk raw-array accessors are

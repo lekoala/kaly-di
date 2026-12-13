@@ -316,7 +316,9 @@ final class Definitions
             "Class `{$concrete}` does not implement `{$abstract}`",
         );
         $this->values[$abstract] = $concrete;
-        $this->parameters($abstract, ...$parameters);
+        foreach ($parameters as $name => $value) {
+            $this->parameter($abstract, (string) $name, $value);
+        }
         return $this;
     }
 
@@ -536,7 +538,9 @@ final class Definitions
     public function parametersFromEnv(string $class, string $prefix, #[\SensitiveParameter] ?array $env = null): self
     {
         DefinitionGuard::assertNotAlias($this->aliases, self::writableId($class));
-        $this->parameters($class, ...EnvParameters::map($class, $prefix, $env));
+        foreach (EnvParameters::map($class, $prefix, $env) as $name => $value) {
+            $this->parameter($class, (string) $name, $value);
+        }
         return $this;
     }
 

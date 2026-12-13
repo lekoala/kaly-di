@@ -232,9 +232,9 @@ $injector->invoke($fn, 'value');
 Other names, including a target `$arguments` parameter, can still be passed by
 name.
 
-The Injector never performs deferred container evaluation: that behavior belongs
-only to constructor parameters configured with `Definitions::deferred()`. An
-explicit closure passed to `make()`/`invoke()` is the argument value itself.
+The Injector never performs container closure evaluation: that behavior belongs
+only to constructor parameters configured in `Definitions`. An explicit closure
+passed to `make()`/`invoke()` is the argument value itself.
 
 ## By-Reference Parameters Are Rejected
 

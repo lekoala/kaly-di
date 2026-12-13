@@ -9,10 +9,12 @@ use InvalidArgumentException;
 use Kaly\Di\ContainerException;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
+use Kaly\Di\Literal;
 use Kaly\Di\UnresolvableParameterException;
 use Kaly\Tests\Mocks\TestNestedLeaf;
 use Kaly\Tests\Mocks\TestNestedMiddle;
 use Kaly\Tests\Mocks\TestNestedRoot;
+use Kaly\Tests\Mocks\TestObject2;
 use Kaly\Tests\Mocks\TestObject5;
 use Kaly\Tests\Mocks\TestQueueJob;
 use Kaly\Tests\Mocks\TestQueueWorker;
@@ -28,25 +30,53 @@ class TestClosureParameterConsumer
     ) {}
 }
 
+class TestLiteralWrapperConsumer
+{
+    public function __construct(
+        public mixed $value,
+    ) {}
+}
+
 class ConfiguredParametersTest extends TestCase
 {
-    public function testAConfiguredClosureIsPassedAsAValue(): void
+    public function testALiteralConfiguredClosureIsPassedAsAValue(): void
     {
         $closure = static fn(): string => 'called later';
         $container = Definitions::create()
-            ->parameter(TestClosureParameterConsumer::class, 'handler', $closure)
+            ->parameter(TestClosureParameterConsumer::class, 'handler', new Literal($closure))
             ->createContainer();
 
         $this->assertSame($closure, $container->get(TestClosureParameterConsumer::class)->handler);
     }
 
+    public function testLiteralIsUnwrappedOnlyOnce(): void
+    {
+        $inner = new Literal('wrapped value');
+        $container = Definitions::create()
+            ->parameter(TestLiteralWrapperConsumer::class, 'value', new Literal($inner))
+            ->createContainer();
+
+        $this->assertSame($inner, $container->get(TestLiteralWrapperConsumer::class)->value);
+    }
+
+    public function testClosureEvaluationAppliesToBindingParametersAndDefaults(): void
+    {
+        $container = Definitions::create()
+            ->defaults(TestObject2::class, v: static fn(): string => 'from defaults')
+            ->bind('bound-object', TestObject2::class, ['v' => static fn(): string => 'from binding'])
+            ->createContainer();
+
+        $this->assertSame('from defaults', $container->get(TestObject2::class)->v);
+        $this->assertSame('from binding', $container->get('bound-object')->v);
+    }
+
     public function testConfiguredParametersAfterAClosureAreResolved(): void
     {
         $container = Definitions::create()
-            ->deferred(TestObject5::class, v: fn(): string => 'from closure')
+            ->parameters(TestObject5::class, v: fn(): string => 'from closure')
             ->parameter(TestObject5::class, 'v2', 'after closure')
             ->parameter(TestObject5::class, 'arr', ['configured'])
-            ->deferred(TestObject5::class, v3: fn(): string => 'last closure')
+            ->parameters(TestObject5::class, v3: fn(): string => 'last closure')
             ->createContainer();
 
         $instance = $container->get(TestObject5::class);
@@ -62,7 +92,7 @@ class ConfiguredParametersTest extends TestCase
     {
         $failure = null;
         $container = Definitions::create()
-            ->deferred(TestNestedRoot::class, middle: function (ContainerInterface $c) use (&$failure): object {
+            ->parameters(TestNestedRoot::class, middle: function (ContainerInterface $c) use (&$failure): object {
                 try {
                     return $c->get(TestNestedMiddle::class);
                 } catch (UnresolvableParameterException $e) {
@@ -245,11 +275,11 @@ class ConfiguredParametersTest extends TestCase
         $container->get(TestQueueJob::class);
     }
 
-    public function testUnknownBindingParametersAreRejectedBeforeDeferredValuesRun(): void
+    public function testUnknownBindingParametersAreRejectedBeforeConfiguredClosuresRun(): void
     {
         $container = Definitions::create()
             ->bind(TestQueueJob::class, TestQueueWorker::class, ['queeu' => 'invalid'])
-            ->deferred(TestQueueJob::class, queue: fn() => $this->fail('The deferred parameter must not run'))
+            ->parameters(TestQueueJob::class, queue: fn() => $this->fail('The configured closure must not run'))
             ->createContainer();
 
         $this->expectException(DefinitionException::class);
@@ -259,16 +289,16 @@ class ConfiguredParametersTest extends TestCase
 
     /**
      * Characterization of the Container path: the signature checks run while
-     * the argument list is built, after the deferred values. A
+     * the argument list is built, after the configured closures. A
      * by-reference constructor is rejected (like Injector), but its configured
-     * deferred value has already executed, and the caller receives a
+     * configured closure has already executed, and the caller receives a
      * ContainerException whose previous is the InvalidArgumentException.
      */
-    public function testContainerRejectsAByReferenceConstructorAfterConfiguredDeferredValuesRun(): void
+    public function testContainerRejectsAByReferenceConstructorAfterConfiguredConfiguredClosuresRun(): void
     {
         $ran = false;
         $container = Definitions::create()
-            ->deferred(TestReferenceParameter::class, value: function (ContainerInterface $c) use (&$ran): int {
+            ->parameters(TestReferenceParameter::class, value: function (ContainerInterface $c) use (&$ran): int {
                 $ran = true;
                 return 42;
             })
@@ -278,7 +308,7 @@ class ConfiguredParametersTest extends TestCase
             $container->get(TestReferenceParameter::class);
             $this->fail('Expected a ContainerException');
         } catch (ContainerException $e) {
-            $this->assertTrue($ran, 'The deferred value must have run before the signature check');
+            $this->assertTrue($ran, 'The configured closure must have run before the signature check');
             $this->assertInstanceOf(InvalidArgumentException::class, $e->getPrevious());
             $this->assertStringContainsString('by reference', $e->getPrevious()->getMessage());
             $this->assertStringContainsString('$value', $e->getPrevious()->getMessage());

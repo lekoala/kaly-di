@@ -17,9 +17,9 @@ use Psr\Container\ContainerInterface;
  * - factory() provides a construction function,
  * - alias() shares the identity of another service.
  *
- * Values configured with parameters() are literal values. In particular, a
- * closure is passed as a closure. deferred() marks the closure arguments that
- * must be evaluated against the container at resolution time.
+ * Closure values configured with parameters() are evaluated against the
+ * container when the consuming object is built. Wrap one in Literal when the
+ * constructor must receive the closure itself.
  *
  * Invalid configuration is reported in two ways, based on its cost:
  *
@@ -213,7 +213,7 @@ final class Definitions
      * The builder remains mutable: it can be adjusted and used to create other
      * containers. Configuration arrays are isolated by PHP's copy-on-write
      * semantics. Objects registered with instance(), and objects captured by
-     * factories or deferred parameters, are not cloned.
+     * factories or configured closures, are not cloned.
      */
     public function createContainer(): Container
     {
@@ -519,8 +519,9 @@ final class Definitions
     /**
      * Provide a parameter for an entry.
      *
-     * Values are literal: a closure is passed as a closure. Use deferred() when
-     * a value must be computed against the container at resolution time.
+     * A closure value is evaluated with the container as its only argument
+     * when the consuming object is built. Wrap it in Literal when the closure
+     * itself must be injected.
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
@@ -540,24 +541,6 @@ final class Definitions
     {
         foreach (self::namedParameters($params) as $name => $value) {
             $this->parameter($__id, $name, $value);
-        }
-        return $this;
-    }
-
-    /**
-     * Provide parameters computed against the container at resolution time.
-     *
-     * Each closure receives the container as its only argument and its result
-     * is used as-is. The computation is not autowired and has no cache of its
-     * own. Use parameters() for literal values; in particular, a closure
-     * configured there remains the closure itself.
-     *
-     * @param Closure(ContainerInterface): mixed ...$params
-     */
-    public function deferred(string $__id, Closure ...$params): self
-    {
-        foreach (self::namedParameters($params) as $name => $factory) {
-            $this->parameter($__id, $name, new Deferred($factory));
         }
         return $this;
     }

@@ -65,7 +65,6 @@
             "create": "public static function create(): Kaly\\Di\\Definitions",
             "createContainer": "public function createContainer(): Kaly\\Di\\Container",
             "defaults": "public function defaults(string $__id, mixed ...$params): Kaly\\Di\\Definitions",
-            "deferred": "public function deferred(string $__id, Closure ...$params): Kaly\\Di\\Definitions",
             "definitionFor": "public function definitionFor(string $id): object|string|null // @return class-string|object|null",
             "factory": "public function factory(string $id, Closure $factory): Kaly\\Di\\Definitions",
             "has": "public function has(string $id): bool",
@@ -98,6 +97,19 @@
             "__construct": "public function __construct(Psr\\Container\\ContainerInterface $container)",
             "invoke": "public function invoke(callable $__callable, mixed ...$arguments): mixed",
             "make": "public function make(string $__class, mixed ...$arguments): object // @template T of object; @param class-string<T> $__class; @return T"
+        }
+    },
+    "Kaly\\Di\\Literal": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "properties": {
+            "value": "public readonly mixed $value"
+        },
+        "methods": {
+            "__construct": "public function __construct(mixed $value)"
         }
     },
     "Kaly\\Di\\ReferenceNotFoundException": {

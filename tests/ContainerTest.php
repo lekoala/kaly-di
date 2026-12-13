@@ -274,7 +274,7 @@ class ContainerTest extends TestCase
         }
     }
 
-    public function testUnknownConfiguredParameterIsRejectedBeforeDeferredParametersRun(): void
+    public function testUnknownConfiguredParameterIsRejectedBeforeConfiguredClosuresRun(): void
     {
         $called = false;
         $mark = function () use (&$called): string {
@@ -358,7 +358,7 @@ class ContainerTest extends TestCase
         $definitions = Definitions::create()
             ->factory(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
             ->factory('backupDb', fn(): \PDO => new PDO('sqlite::memory:'))
-            ->deferred(TestObjectTwoPdosVal::class, backupDb: fn(ContainerInterface $c) => $c->get('backupDb'));
+            ->parameters(TestObjectTwoPdosVal::class, backupDb: fn(ContainerInterface $c) => $c->get('backupDb'));
 
         $di = new Container($definitions);
         $inst = $di->get(TestObjectTwoPdosVal::class);
@@ -515,7 +515,7 @@ class ContainerTest extends TestCase
         $resolved = false;
         $definitions = Definitions::create()
             ->bind(TestInterface::class, TestObject6::class, ['v2' => 'from binding'])
-            ->deferred(TestInterface::class, v: static function () use (&$resolved): string {
+            ->parameters(TestInterface::class, v: static function () use (&$resolved): string {
                 $resolved = true;
                 return 'first';
             })

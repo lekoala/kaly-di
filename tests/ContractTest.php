@@ -313,9 +313,9 @@ class ContractTest extends TestCase
         }
     }
 
-    public function testDeferredConfiguredParameterPreservesTheOuterPath(): void
+    public function testConfiguredClosureParameterPreservesTheOuterPath(): void
     {
-        $definitions = Definitions::create()->deferred(TestNestedRoot::class, middle: fn(
+        $definitions = Definitions::create()->parameters(TestNestedRoot::class, middle: fn(
             ContainerInterface $c,
         ) => $c->get(TestNestedMiddle::class));
         $di = new Container($definitions);

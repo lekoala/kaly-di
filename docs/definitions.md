@@ -251,12 +251,12 @@ $definitions
     ->parameters(MyClass::class, debug: true, retries: 3);
 ```
 
-`parameters()`, `deferred()` and `defaults()` use native PHP named arguments.
+`parameters()` and `defaults()` use native PHP named arguments.
 Their fixed parameter is named `$__id` so application parameters can normally
 use any application-level name. Positional values are rejected: without a name,
 they cannot be matched to a constructor parameter. The only collision is a
 constructor parameter literally named `$__id`; use the singular
-`parameter($id, '__id', $value)` for that exceptional literal-value case.
+`parameter($id, '__id', $value)` for that exceptional case.
 
 When the values follow an environment naming convention, derive them instead
 of listing them: `parametersFromEnv()` maps the constructor parameters to
@@ -298,45 +298,45 @@ autowired when possible (see
 
 Every configured parameter name must match a constructor parameter of the class
 being built. A name that does not exist is a configuration error: it throws a
-`DefinitionException` at resolution time, before any deferred parameter runs,
+`DefinitionException` at resolution time, before any configured closure runs,
 instead of being silently ignored. The message lists the unknown names and the
 available ones.
 
-### Values are values; deferred evaluation is explicit
+### Configured closures are lazy; literal closures are explicit
 
-A configured closure is passed as a closure. This matters when the constructor
-itself expects a closure:
-
-```php
-$handler = fn (Request $request): Response => new Response();
-$definitions->parameter(Router::class, 'handler', $handler);
-```
-
-To compute a parameter against the container when the consumer is constructed,
-use `deferred()`:
+A closure configured as a constructor parameter is evaluated when the consuming
+object is built. It receives the container as its only argument, is not
+autowired, has no cache of its own, and its result is used as-is:
 
 ```php
 use Psr\Container\ContainerInterface;
 
-$definitions->deferred(
-    MyClass::class,
-    db: fn (ContainerInterface $c) => $c->get('db.connection'),
+$definitions->parameters(
+    Pipeline::class,
+    debug: true,
+    middlewares: static fn (ContainerInterface $c) => [
+        $c->get(AuthenticationMiddleware::class),
+        $c->get(AuthorizationMiddleware::class),
+    ],
 );
 ```
 
-Each closure receives the container as its only argument. It is not autowired,
-has no cache of its own, and its result is used as-is. Literal and deferred
-parameters can be declared in two adjacent calls:
+This evaluation applies consistently to `parameter()`, `parameters()`,
+`defaults()` and parameter arrays passed to `bind()`.
+
+When the constructor must receive the closure itself, wrap it in `Literal`:
 
 ```php
-$definitions
-    ->parameters(Pipeline::class, debug: true)
-    ->deferred(Pipeline::class, middlewares: fn (ContainerInterface $c) => buildMiddlewares($c));
+use Kaly\Di\Literal;
+
+$handler = fn (Request $request): Response => new Response();
+$definitions->parameter(Router::class, 'handler', new Literal($handler));
 ```
 
-Deferred evaluation applies only to constructor parameters configured in
-`Definitions`; the `Injector` keeps its independent semantics and never performs
-it.
+`Literal` is unwrapped once and its content is transmitted as-is, without
+recursion. Container closure evaluation belongs only to constructor parameters
+configured in `Definitions`; the `Injector` keeps its independent semantics and
+never performs it.
 
 ### Resolution Errors
 
@@ -483,7 +483,7 @@ Rebinding an id that does not exist is an error, not a new definition: use
 > that consumer explicitly instead:
 >
 > ```php
-> $definitions->deferred(
+> $definitions->parameters(
 >     MyService::class,
 >     mailer: fn (ContainerInterface $c) => $c->get(FakeMailer::class),
 > );
@@ -506,7 +506,7 @@ $testing = $definitions->createContainer();
 
 Configuration arrays are isolated by PHP's copy-on-write semantics. Service
 caches belong to each container. Objects registered with `instance()`, objects
-captured by factories, and objects captured by deferred closures remain
+captured by factories, and objects captured by configured closures remain
 naturally shared; they are not cloned.
 
 Callbacks follow the same distinction. Each container applies the callbacks

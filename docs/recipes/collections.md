@@ -2,8 +2,8 @@
 
 Some services consume several implementations of the same interface: a
 pipeline of middlewares, a registry of handlers, a set of formatters. Kaly DI
-has no tags, no collection type and no `reference()` helper — because deferred
-parameters already express all of it in plain PHP. This recipe shows how, and
+has no tags, no collection type and no `reference()` helper — because configured
+closures already express all of it in plain PHP. This recipe shows how, and
 explains why no dedicated API is needed.
 
 ## Injecting a list of services
@@ -20,12 +20,12 @@ final readonly class Pipeline
 }
 ```
 
-A deferred parameter resolves each service when the consumer is built:
+A configured closure resolves each service when the consumer is built:
 
 ```php
 use Psr\Container\ContainerInterface;
 
-$definitions->deferred(
+$definitions->parameters(
     Pipeline::class,
     middlewares: static fn (ContainerInterface $c) => [
         $c->get(AuthenticationMiddleware::class),
@@ -43,7 +43,7 @@ $middlewares = [
     AuthorizationMiddleware::class,
 ];
 
-$definitions->deferred(
+$definitions->parameters(
     Pipeline::class,
     middlewares: static fn (ContainerInterface $c) =>
         array_map($c->get(...), $middlewares),
@@ -66,7 +66,7 @@ $handlers = [
     'push' => 'push.handler', // a custom service id works too
 ];
 
-$definitions->deferred(
+$definitions->parameters(
     NotificationService::class,
     handlers: static fn (ContainerInterface $c) =>
         array_map($c->get(...), $handlers),
@@ -82,7 +82,7 @@ When a constructor parameter is typed as an interface but you want one specific
 service id, the same mechanism applies:
 
 ```php
-$definitions->deferred(
+$definitions->parameters(
     AuditService::class,
     logger: static fn (ContainerInterface $c) =>
         $c->get('logger.audit'),
@@ -97,14 +97,14 @@ resolves each entry at that point. Choose the shape that matches your needs:
 | Mechanism | Resolution |
 | --- | --- |
 | Array of instances | When the array is built |
-| `deferred()` closure with `array_map()` | When the consuming service is constructed |
-| `deferred()` closure returning a generator | During iteration |
+| Configured closure with `array_map()` | When the consuming service is constructed |
+| Configured closure returning a generator | During iteration |
 
 For a consumer accepting an `iterable`, resolution can even be deferred to
 iteration time:
 
 ```php
-$definitions->deferred(
+$definitions->parameters(
     Pipeline::class,
     middlewares: static function (ContainerInterface $c) use ($middlewares): iterable {
         foreach ($middlewares as $id) {
@@ -126,7 +126,7 @@ above:
 
 ```php
 // What collect([A::class, B::class]) would do — nothing more:
-$definitions->deferred(
+$definitions->parameters(
     Pipeline::class,
     middlewares: static fn (ContainerInterface $c) => array_map($c->get(...), [A::class, B::class]),
 );
@@ -137,7 +137,7 @@ dedicated configuration language — lets you reorder, filter, map keys or mix
 service ids and factories freely:
 
 ```php
-$definitions->deferred(
+$definitions->parameters(
     Pipeline::class,
     middlewares: static fn (ContainerInterface $c) => [
         $c->get(AuthenticationMiddleware::class),
@@ -147,7 +147,7 @@ $definitions->deferred(
 );
 ```
 
-> Collections are ordinary PHP values. Deferred parameters let you decide
+> Collections are ordinary PHP values. Configured closures let you decide
 > which services belong to a collection, how they are ordered, and when they
 > are resolved, without introducing a separate configuration language.
 

@@ -312,7 +312,7 @@ names and objects are already rejected at registration in development. To map an
 id to an unrelated class, use a custom id (`'app.logger'`).
 
 `NotFoundExceptionInterface` is only thrown for the requested id itself. When a
-factory, a deferred parameter, a callback or the type check of an alias id looks
+factory, a configured closure, a callback or the type check of an alias id looks
 up a missing entry, the outer `get()` throws a `ContainerException` with the
 original exception as previous, so a PSR-11 consumer never mistakes it for a
 missing entry.
@@ -402,8 +402,8 @@ Kaly DI separates two kinds of checks:
   resolving dependencies when argument names, positions or types are invalid,
   or when the signature declares a by-reference parameter. `Container::get()`
   throws a `DefinitionException` for unknown configured parameter names before
-  evaluating deferred parameters. A service factory has already run when its result is validated. Type mismatches and by-reference
-  parameters are checked after the deferred parameters run and reach
+  evaluating configured closures. A service factory has already run when its result is validated. Type mismatches and by-reference
+  parameters are checked after the configured closures run and reach
   the caller as a `ContainerException` wrapping the `InvalidArgumentException`.
 - **Checks that may autoload or reflect code the runtime might never use** (class
   existence, binding compatibility) use PHP `assert()`. They give feedback during
@@ -441,7 +441,7 @@ All library exceptions implement `Psr\Container\ContainerExceptionInterface`.
 `ReferenceNotFoundException` additionally implements `NotFoundExceptionInterface`
 (which itself extends `ContainerExceptionInterface`).
 
-- **`DefinitionException`**: Invalid configuration or composition (locking, duplicate
+- **`DefinitionException`**: Invalid configuration or composition (duplicate
   ids, merge collisions, invalid rebind/remove operations, illegal factory results). Extends
   `LogicException` and implements `ContainerExceptionInterface`, since it can surface
   from `Container::get()`.

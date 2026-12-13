@@ -25,7 +25,7 @@ it runs on.
 
 ## Resolution is synchronous
 
-Factories, constructors, deferred parameters and configuration callbacks must
+Factories, constructors, configured closures and configuration callbacks must
 never suspend (no `Fiber::suspend()`, no `await`, no cooperative yielding).
 
 Valid composition:

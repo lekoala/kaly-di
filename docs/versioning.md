@@ -28,10 +28,11 @@ verify a contract.
 - `Injector` (final): the constructor, `invoke()`, `make()`.
 - `Definitions` (final): configuration — `create()`, the constructor,
   `bind()`, `instance()`, `factory()`, `alias()`, `bindConvention()`,
-  `parameter()`, `parameters()`, `deferred()`, `defaults()`, `parametersFromEnv()`,
+  `parameter()`, `parameters()`, `defaults()`, `parametersFromEnv()`,
   `callback()`, `rebind()`, `remove()`, `merge()`, `createContainer()`; and the
   read API — `has()`, `definitionFor()`, `aliasFor()`, `parametersFor()`,
   `callbacksFor()`.
+- `Literal` (final readonly): the constructor and its public `value` property.
 - `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,
   `getParameterScalarType()`, `getParameterClassName()`,
@@ -46,7 +47,8 @@ verify a contract.
 
 Behavioral contracts count as API as much as symbols: `get()`/`has()`
 semantics, id normalization, the resolution precedence, the sharing model
-(shared per container, fresh via the Injector), and the exception rules —
+(shared per container, fresh via the Injector), constructor-parameter closure
+evaluation and the one-level `Literal` unwrapping, and the exception rules —
 `NotFoundExceptionInterface` only for the requested id, every other failure
 normalized by `get()` (see [architecture](./architecture.md)).
 
@@ -71,7 +73,7 @@ composition; resolution never reads the environment.
   explicit configuration.
 - Everything marked `@internal`: `Parameters`, `ArgumentGuard`, `TypeMatcher`,
   `ReflectionCache`, `DefinitionGuard`, `AliasValidator`,
-  `ConventionRule`, `FactoryDefinition`, `Deferred`, and the
+  `ConventionRule`, `FactoryDefinition`, and the
   `Definitions` plumbing (`allParametersFor()`,
   `callbacksForClass()`, `conventionCandidates()`, `expand()`).
 

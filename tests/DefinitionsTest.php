@@ -271,7 +271,6 @@ class DefinitionsTest extends TestCase
     {
         $calls = [
             'parameters' => fn() => Definitions::create()->parameters(TestObject::class, 'value'),
-            'deferred' => fn() => Definitions::create()->deferred(TestObject::class, static fn(): string => 'value'),
             'defaults' => fn() => Definitions::create()->defaults(TestObject::class, 'value'),
         ];
         foreach ($calls as $method => $call) {

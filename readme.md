@@ -21,7 +21,7 @@ container itself.
 - **Strongly Typed Definitions:** define dependencies in PHP for full IDE support.
 - **Conventions, then explicit composition:** `bindConvention()` derives implementations, `parametersFromEnv()` derives scalar configuration; `bind()` and `parameters()` express every exception.
 - **Fail-fast composition:** duplicate service definitions are rejected; intentional overrides use `rebind()`.
-- **Explicit values:** closures are values; `deferred()` marks container-aware parameter evaluation.
+- **Lazy configured closures:** constructor-parameter closures are evaluated against the container; `Literal` marks the rare closure-valued parameter.
 - **Independent containers:** each container owns a configuration snapshot and its own service cache.
 - **Predictable errors:** configuration invariants throw `DefinitionException`; development-only checks use `assert()`.
 - **Autowiring:** concrete user classes are resolved automatically; bind interfaces when needed. Internal PHP classes (`PDO`, `DateTimeImmutable`...) are never autowired: define them.
@@ -196,8 +196,8 @@ Kaly DI puts each check where its cost is reasonable:
 - **Invalid arguments and unsupported signatures** are rejected regardless of
   assertion settings. `Injector` throws an `InvalidArgumentException` before
   resolving dependencies. `Container::get()` rejects unknown configured parameter
-  names with a `DefinitionException` before evaluating deferred parameters. Type mismatches and by-reference parameters are checked after those
-  deferred values run and surface as a `ContainerException` wrapping the
+  names with a `DefinitionException` before evaluating configured closures. Type mismatches and by-reference parameters are checked after those
+  closures run and surface as a `ContainerException` wrapping the
   `InvalidArgumentException`.
 - **Checks that may autoload or reflect code the runtime might never use** (class
   existence, binding compatibility) use PHP `assert()`. They run in

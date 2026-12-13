@@ -8,8 +8,6 @@ All notable changes to this project are documented in this file.
 
 - Replace polymorphic `set()` and definition arrays with explicit
   `bind()`, `instance()`, `factory()` and `alias()` registration.
-- Configured closures are literal values. Container-aware parameter evaluation
-  now uses the explicit `Definitions::deferred()` method.
 - Service factories must return objects; returning a class-string is rejected.
 - Replace definition locking with per-container configuration snapshots:
   `lock()` and `isLocked()` are removed, while `Definitions` can keep evolving
@@ -47,8 +45,8 @@ All notable changes to this project are documented in this file.
 - Aliases can target autowirable concrete classes, convention-backed services
   and definitions registered later; target availability is validated when the
   alias is resolved.
-- `Definitions::deferred()` provides explicit container-aware evaluation for
-  configured constructor parameters, independently of the `Injector`.
+- `Literal` marks a configured constructor parameter whose closure must be
+  injected as a value instead of evaluated against the container.
 - `Reflection::getParameterTypes()` exposes the named and intersection types
   declared by a parameter, including union members.
 - `Reflection::getParameterScalarType()` recognizes the four classic scalar

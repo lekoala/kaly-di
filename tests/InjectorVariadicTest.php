@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Kaly\Tests;
 
+use Closure;
 use Kaly\Di\Container;
-use Kaly\Di\Deferred;
 use Kaly\Di\Injector;
 use PHPUnit\Framework\TestCase;
 
@@ -16,10 +16,10 @@ class InjectorNamedArgumentsMock
     ) {}
 }
 
-class InjectorDeferredConsumer
+class InjectorClosureConsumer
 {
     public function __construct(
-        public Deferred $deferred,
+        public Closure $closure,
     ) {}
 }
 
@@ -36,11 +36,11 @@ class InjectorVariadicTest extends TestCase
         ));
     }
 
-    public function testDeferredIsAnOrdinaryValueForTheInjector(): void
+    public function testAClosureIsAnOrdinaryValueForTheInjector(): void
     {
-        $deferred = new Deferred(static fn() => 'resolved by container configuration only');
+        $closure = static fn(): string => 'not evaluated';
         $injector = new Injector(new Container());
 
-        $this->assertSame($deferred, $injector->make(InjectorDeferredConsumer::class, deferred: $deferred)->deferred);
+        $this->assertSame($closure, $injector->make(InjectorClosureConsumer::class, closure: $closure)->closure);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Kaly\Di;
 
+use Closure;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -158,7 +159,7 @@ final class Container implements ContainerInterface
             throw $e;
         } catch (ReferenceNotFoundException $e) {
             // has($id) already passed: this entry exists, a nested get() from a
-            // factory, deferred parameter or callback did not. PSR-11 reserves
+            // factory, configured closure or callback did not. PSR-11 reserves
             // NotFoundExceptionInterface for the requested id itself.
             throw new ContainerException("Unable to create object `{$id}`: {$e->getMessage()}", 0, $e);
         } catch (\Throwable $e) {
@@ -355,13 +356,17 @@ final class Container implements ContainerInterface
 
         $arguments = [];
         foreach ($configured as $paramName => $paramValue) {
-            if ($paramValue instanceof Deferred) {
+            if ($paramValue instanceof Literal) {
+                $arguments[$paramName] = $paramValue->value;
+                continue;
+            }
+            if ($paramValue instanceof Closure) {
                 try {
-                    $arguments[$paramName] = $paramValue->resolve($this);
+                    $arguments[$paramName] = $paramValue($this);
                 } catch (UnresolvableParameterException $e) {
-                    // A deferred parameter can resolve a nested service. Prefix the
-                    // path with this configured parameter so it does not lose
-                    // the outer frame.
+                    // A configured closure can resolve a nested service. Prefix
+                    // the path with this configured parameter so it does not
+                    // lose the outer frame.
                     throw $this->wrapUnresolvableParameter($e, $id, (string) $paramName);
                 }
                 continue;
@@ -422,7 +427,7 @@ final class Container implements ContainerInterface
      * Reject configured parameters that do not exist on the constructor.
      *
      * The constructor signature is already loaded, so this costs nothing and
-     * needs no graph audit. It runs before deferred parameters are executed so
+     * needs no graph audit. It runs before configured closures are executed so
      * an already invalid configuration cannot trigger side effects.
      *
      * @param class-string $class

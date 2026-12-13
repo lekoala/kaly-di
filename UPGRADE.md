@@ -32,24 +32,24 @@ Obsolete calls such as `new Definitions($entries)` and
 instead of producing an empty builder. Removed positional `rebind()` options
 are rejected explicitly for the same reason.
 
-### Closures are values; use `deferred()` for container-aware parameters
+### `Literal` marks closure-valued constructor parameters
 
-A closure configured as a constructor parameter is now passed as a closure.
-Mark only the computations that must run against the container:
+Configured closures keep their historical lazy behavior: they are evaluated
+with the container when the consuming object is built. No migration is needed
+for container-aware parameters.
+
+When a constructor must receive the closure itself, mark that exceptional case
+explicitly:
 
 ```php
-// Before: the closure was executed by the container
-$di->parameter(Consumer::class, 'logger', fn ($c) => $c->get(Logger::class));
+use Kaly\Di\Literal;
 
-// After
-$di->deferred(Consumer::class, logger: fn ($c) => $c->get(Logger::class));
-
-// A constructor that really expects a closure receives it directly
-$di->parameter(Router::class, 'handler', $handler);
+$di->parameter(Router::class, 'handler', new Literal($handler));
 ```
 
-`deferred()` applies only to parameters configured through `Definitions`; the
-independent `Injector` does not perform deferred evaluation.
+This applies consistently to `parameter()`, `parameters()`, `defaults()` and
+parameter arrays passed to `bind()`. The independent `Injector` never performs
+container closure evaluation.
 
 ### Factories must return objects
 
@@ -130,7 +130,7 @@ $di->defaults(Mailer::class, port: 587, timeout: 30);
   instead of selecting the first object candidate. A DNF branch containing an
   intersection is ambiguous too, even when the union has only one named object
   branch.
-- `parameters()`, `deferred()` and `defaults()` are named-argument APIs.
+- `parameters()` and `defaults()` are named-argument APIs.
   Positional values are rejected explicitly instead of being normalized into
   parameter names that cannot match a constructor.
 - `stdClass` has no special prohibition. Like every internal PHP class it is

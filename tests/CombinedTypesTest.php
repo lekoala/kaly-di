@@ -163,7 +163,7 @@ class CombinedTypesTest extends TestCase
 
     /**
      * An explicit value satisfying the whole intersection is accepted: the
-     * deferred configured value is validated against both members like any
+     * configured closure value is validated against both members like any
      * explicit argument.
      */
     public function testAnExplicitValueSatisfyingTheIntersectionIsAccepted(): void
@@ -172,7 +172,7 @@ class CombinedTypesTest extends TestCase
             ->parameter(TestObject6::class, 'v', 'test')
             ->parameter(TestObject6::class, 'v2', 'test2')
             ->parameter(TestObject6::class, 'arr', [])
-            ->deferred(TestZIntersectionClass::class, v: fn(ContainerInterface $c) => $c->get(TestObject6::class))
+            ->parameters(TestZIntersectionClass::class, v: fn(ContainerInterface $c) => $c->get(TestObject6::class))
             ->createContainer();
 
         $inst = $container->get(TestZIntersectionClass::class);

@@ -135,7 +135,7 @@ class CaughtCircularReferenceTest extends TestCase
             });
         }
         $definitions
-            ->deferred(ReentrantService::class, value: function (ContainerInterface $c) use ($stage, $probe): string {
+            ->parameters(ReentrantService::class, value: function (ContainerInterface $c) use ($stage, $probe): string {
                 if ($stage === 'parameter') {
                     $probe($c);
                 }

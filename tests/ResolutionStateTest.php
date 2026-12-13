@@ -131,7 +131,7 @@ class ResolutionStateTest extends TestCase
                 }
                 $branch->ready = true;
             })
-            ->deferred(
+            ->parameters(
                 RecoveryRoot::class,
                 a: fn(ContainerInterface $c): object => $c->get('a'),
                 b: fn(ContainerInterface $c): object => $c->get('b'),

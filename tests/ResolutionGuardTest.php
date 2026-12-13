@@ -26,12 +26,14 @@ class ResolutionGuardTest extends TestCase
     public function testResolutionRecoversAfterFactoryFailure(): void
     {
         $calls = 0;
-        $di = Definitions::create()->set('retry', function () use (&$calls): TestObject {
-            if (++$calls === 1) {
-                throw new LogicException('factory failed');
-            }
-            return new TestObject();
-        })->createContainer();
+        $di = Definitions::create()
+            ->factory('retry', function () use (&$calls): TestObject {
+                if (++$calls === 1) {
+                    throw new LogicException('factory failed');
+                }
+                return new TestObject();
+            })
+            ->createContainer();
 
         try {
             $di->get('retry');
@@ -84,7 +86,7 @@ class ResolutionGuardTest extends TestCase
 
     public function testItDetectsFactoryCircularReference(): void
     {
-        $di = new Container(Definitions::create()->set('a', fn(ContainerInterface $c): object => $c->get('a')));
+        $di = new Container(Definitions::create()->factory('a', fn(ContainerInterface $c): object => $c->get('a')));
 
         $this->expectException(CircularReferenceException::class);
         $this->expectExceptionMessage('Circular reference to `a`');
@@ -93,9 +95,9 @@ class ResolutionGuardTest extends TestCase
 
     public function testItDetectsIndirectFactoryCircularReference(): void
     {
-        $definitions = Definitions::create()->set('a', fn(ContainerInterface $c): object => $c->get(
-            'b',
-        ))->set('b', fn(ContainerInterface $c): object => $c->get('a'));
+        $definitions = Definitions::create()
+            ->factory('a', fn(ContainerInterface $c): object => $c->get('b'))
+            ->factory('b', fn(ContainerInterface $c): object => $c->get('a'));
 
         $di = new Container($definitions);
 
@@ -121,11 +123,13 @@ class ResolutionGuardTest extends TestCase
     public function testCircularFailureLeavesNoPartialStateAndCanReplay(): void
     {
         $attemptsA = 0;
-        $definitions = Definitions::create()->set('a', function (ContainerInterface $c) use (&$attemptsA): object {
-            $attemptsA++;
-            $c->get('b');
-            return new stdClass();
-        })->set('b', fn(ContainerInterface $c): object => $c->get('a'));
+        $definitions = Definitions::create()
+            ->factory('a', function (ContainerInterface $c) use (&$attemptsA): object {
+                $attemptsA++;
+                $c->get('b');
+                return new stdClass();
+            })
+            ->factory('b', fn(ContainerInterface $c): object => $c->get('a'));
 
         $di = new Container($definitions);
 
@@ -190,7 +194,7 @@ class ResolutionGuardTest extends TestCase
     public function testFactoryExceptionIsWrappedInContainerException(): void
     {
         $cause = new LogicException('factory boom', 42);
-        $di = new Container(Definitions::create()->set('boom', fn(): object => throw $cause));
+        $di = new Container(Definitions::create()->factory('boom', fn(): object => throw $cause));
 
         try {
             $di->get('boom');
@@ -205,7 +209,9 @@ class ResolutionGuardTest extends TestCase
     public function testMissingFactoryDependencyPreservesTheCauseWithoutReportingTheServiceAsMissing(): void
     {
         $cause = null;
-        $definitions = Definitions::create()->set('service', function (ContainerInterface $c) use (&$cause): object {
+        $definitions = Definitions::create()->factory('service', function (ContainerInterface $c) use (
+            &$cause,
+        ): object {
             try {
                 return $c->get('missing-dependency');
             } catch (ReferenceNotFoundException $e) {

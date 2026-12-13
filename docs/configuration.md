@@ -29,7 +29,7 @@ There are three levels of composition:
 1. **Autowiring** — object dependencies follow PHP types.
 2. **Conventions** — `bindConvention()` derives implementations and
    `parametersFromEnv()` derives scalar values from environment variables.
-3. **Explicit composition** — `bind()`, `set()`, `alias()`, `parameters()` and
+3. **Explicit composition** — `bind()`, `instance()`, `factory()`, `alias()`, `parameters()` and
    `callback()` express application decisions, including every exception to a
    convention.
 
@@ -379,7 +379,7 @@ $config = new NotificationConfig(
     defaultLocale: $defaultLocale,
 );
 
-$definitions->set(NotificationConfig::class, $config);
+$definitions->instance(NotificationConfig::class, $config);
 ```
 
 The service then depends on the concept, not on primitives:
@@ -411,7 +411,8 @@ objects such as `NotificationConfig`, `DatabaseConfig` or `StorageConfig`.
 | `%env(int:PORT)%`                     | Strict `parametersFromEnv()` int conversion |
 | `%env(bool:FEATURE)%`                 | Strict `parametersFromEnv()` bool conversion |
 | Service binding                       | `Definitions::bind()`                       |
-| Explicit service                      | `Definitions::set()`                        |
+| Explicit object                       | `Definitions::instance()`                    |
+| Custom construction                   | `Definitions::factory()`                     |
 | Per-service scalar arguments          | `Definitions::parameters()`                 |
 | Test service override                 | `Definitions::rebind()`                     |
 
@@ -489,10 +490,12 @@ involved.
 - A prefix is mandatory. An explicit `parameter()` overrides a mapping for the
   same id, and a binding's own arguments override class-level mapping.
 - Environment diagnostics name the variable, never its value.
-- Overrides happen **before** the container is created; building a container
-  locks its `Definitions`.
-- `rebind()` requires an existing definition: use `set()` or `bind()` for
-  new ids.
+- Each container owns the configuration snapshot as it existed when created;
+  overrides for another container can happen on the builder afterwards.
+- `rebind()` requires an existing definition: use `bind()`, `instance()` or
+  `factory()` for new ids. It preserves parameters and callbacks. Use
+  `remove()` first when replacement with a factory or a clean configuration is
+  intentional.
 - Pass binding-specific constructor arguments as a named array to `bind()`.
   Use `parameters()` for a concrete class or to update several arguments on an
   existing service id. Use `parameter()` to update one argument.

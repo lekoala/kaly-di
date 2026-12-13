@@ -22,7 +22,7 @@ class AliasTest extends TestCase
 {
     public function testAliasReturnsTheSameSharedInstance(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
         $container = $definitions->createContainer();
 
         $this->assertTrue($container->has('alias'));
@@ -33,7 +33,7 @@ class AliasTest extends TestCase
     {
         $calls = 0;
         $definitions = Definitions::create()
-            ->set('service', TestObject::class)
+            ->bind('service', TestObject::class)
             ->callback(TestObject::class, function () use (&$calls): void {
                 $calls++;
             })
@@ -49,39 +49,60 @@ class AliasTest extends TestCase
 
     public function testAliasCanTargetAnotherAlias(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('a', 'service')->alias('b', 'a');
+        $definitions = Definitions::create()
+            ->bind('service', TestObject::class)
+            ->alias('a', 'service')
+            ->alias('b', 'a');
         $container = $definitions->createContainer();
 
         $this->assertSame($container->get('service'), $container->get('b'));
     }
 
-    public function testAliasRequiresAnExistingTarget(): void
+    public function testAliasTargetsAreValidatedAtResolutionTime(): void
     {
-        $definitions = Definitions::create();
+        $definitions = Definitions::create()->alias('alias', 'missing');
+        $container = $definitions->createContainer();
 
-        $this->expectException(DefinitionException::class);
-        $definitions->alias('alias', 'missing');
+        $this->assertFalse($container->has('alias'));
+        $this->expectException(ReferenceNotFoundException::class);
+        $container->get('alias');
+    }
+
+    public function testAliasCanTargetAnAutowirableClass(): void
+    {
+        $container = Definitions::create()->alias('alias', TestObject::class)->createContainer();
+
+        $this->assertTrue($container->has('alias'));
+        $this->assertSame($container->get(TestObject::class), $container->get('alias'));
+    }
+
+    public function testAliasCanUseAForwardReference(): void
+    {
+        $definitions = Definitions::create()->alias('alias', 'service')->bind('service', TestObject::class);
+
+        $container = $definitions->createContainer();
+        $this->assertSame($container->get('service'), $container->get('alias'));
     }
 
     public function testAliasCannotBeRedefined(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
 
         $this->expectException(DefinitionException::class);
         $definitions->alias('alias', 'service');
     }
 
-    public function testSetRejectsAnAliasId(): void
+    public function testBindRejectsAnAliasId(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
 
         $this->expectException(DefinitionException::class);
-        $definitions->set('alias', TestObject2::class);
+        $definitions->bind('alias', TestObject2::class);
     }
 
     public function testAliasRejectsExistingParameters(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class);
+        $definitions = Definitions::create()->bind('service', TestObject::class);
         $definitions->parameter('alias', 'x', 1);
 
         $this->expectException(DefinitionException::class);
@@ -90,7 +111,7 @@ class AliasTest extends TestCase
 
     public function testParameterOnAnAliasIsRejected(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
 
         $this->expectException(DefinitionException::class);
         $definitions->parameter('alias', 'x', 1);
@@ -98,7 +119,7 @@ class AliasTest extends TestCase
 
     public function testCallbackOnAnAliasIsRejected(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
 
         $this->expectException(DefinitionException::class);
         $definitions->callback('alias', fn() => null);
@@ -111,7 +132,7 @@ class AliasTest extends TestCase
     public function testAliasTypeCheckNormalizesAutoloaderErrors(): void
     {
         $container = Definitions::create()
-            ->set('target', new TestObject())
+            ->instance('target', new TestObject())
             ->alias('alias', 'target')
             ->createContainer();
         $failure = new \RuntimeException('autoload failed');
@@ -146,7 +167,7 @@ class AliasTest extends TestCase
     public function testAliasTypeCheckWrapsANestedNotFound(): void
     {
         $container = Definitions::create()
-            ->set('target', new TestObject())
+            ->instance('target', new TestObject())
             ->alias('review_alias', 'target')
             ->createContainer();
         $autoloader = static function (string $class) use ($container): void {
@@ -180,7 +201,7 @@ class AliasTest extends TestCase
     public function testAliasTypeCheckKeepsAlreadyNormalizedExceptions(): void
     {
         $container = Definitions::create()
-            ->set('target', new TestObject())
+            ->instance('target', new TestObject())
             ->alias('alias', 'target')
             ->createContainer();
         $failure = new DefinitionException('already normalized');
@@ -206,7 +227,7 @@ class AliasTest extends TestCase
 
     public function testAliasIsNotRebindable(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
+        $definitions = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
 
         $this->expectException(DefinitionException::class);
         $definitions->rebind('alias', TestObject2::class);
@@ -214,8 +235,8 @@ class AliasTest extends TestCase
 
     public function testMergeRejectsAnAliasCollision(): void
     {
-        $base = Definitions::create()->set('service', TestObject::class)->alias('x', 'service');
-        $incoming = Definitions::create()->set('x', TestObject2::class);
+        $base = Definitions::create()->bind('service', TestObject::class)->alias('x', 'service');
+        $incoming = Definitions::create()->bind('x', TestObject2::class);
 
         $this->expectException(DefinitionException::class);
         $base->merge($incoming);
@@ -223,18 +244,19 @@ class AliasTest extends TestCase
 
     public function testMergeCarriesAliases(): void
     {
-        $base = Definitions::create()->set('service', TestObject::class)->alias('existing', 'service');
+        $base = Definitions::create()->bind('service', TestObject::class)->alias('existing', 'service');
         $incoming = Definitions::create()
-            ->set('other', TestObject2::class)
+            ->bind('other', TestObject2::class)
             ->parameter('other', 'v', 'merged')
             ->alias('alias', 'other');
 
         $base->merge($incoming);
 
-        $this->assertTrue($base->hasAlias('alias'));
-        $this->assertSame('other', $base->getAlias('alias'));
+        $this->assertNotNull($base->aliasFor('alias'));
+        $this->assertSame('other', $base->aliasFor('alias'));
         $this->assertTrue($base->has('other'));
-        $this->assertSame(['existing' => 'service', 'alias' => 'other'], $base->getAliases());
+        $this->assertSame('service', $base->aliasFor('existing'));
+        $this->assertSame('other', $base->aliasFor('alias'));
 
         $container = $base->createContainer();
         $this->assertSame($container->get('service'), $container->get('existing'));
@@ -243,8 +265,8 @@ class AliasTest extends TestCase
 
     public function testMergeRejectsAnIncomingAliasThatShadowsAService(): void
     {
-        $base = Definitions::create()->set('alias', TestObject::class);
-        $incoming = Definitions::create()->set('target', TestObject2::class)->alias('alias', 'target');
+        $base = Definitions::create()->bind('alias', TestObject::class);
+        $incoming = Definitions::create()->bind('target', TestObject2::class)->alias('alias', 'target');
         $before = clone $base;
 
         try {
@@ -271,8 +293,8 @@ class AliasTest extends TestCase
     #[DataProvider('aliasConfigurationConflicts')]
     public function testMergeRejectsAliasConfigurationAtomically(bool $incomingAlias, bool $callback): void
     {
-        $aliases = Definitions::create()->set('service', TestObject::class)->alias('alias', 'service');
-        $configuration = Definitions::create()->set('other', TestObject2::class);
+        $aliases = Definitions::create()->bind('service', TestObject::class)->alias('alias', 'service');
+        $configuration = Definitions::create()->bind('other', TestObject2::class);
         if ($callback) {
             $configuration->callback('alias', fn() => null);
         } else {
@@ -297,12 +319,12 @@ class AliasTest extends TestCase
         $this->expectException(DefinitionException::class);
         $this->expectExceptionMessage('alias cycle');
 
-        AliasValidator::assertValid([], ['a' => 'b', 'b' => 'a'], [], []);
+        AliasValidator::assertValid(['a' => 'b', 'b' => 'a'], [], []);
     }
 
     public function testMergeValidatesALongAliasChain(): void
     {
-        $chain = Definitions::create()->set('service', TestObject::class);
+        $chain = Definitions::create()->bind('service', TestObject::class);
         $previous = 'service';
         for ($index = 0; $index < 500; $index++) {
             $alias = 'a' . $index;
@@ -320,12 +342,12 @@ class AliasTest extends TestCase
 
     public function testMergeCarriesANumericAlias(): void
     {
-        $base = Definitions::create()->set('service', TestObject::class);
-        $incoming = Definitions::create()->set('target', TestObject2::class)->alias('123', 'target');
+        $base = Definitions::create()->bind('service', TestObject::class);
+        $incoming = Definitions::create()->bind('target', TestObject2::class)->alias('123', 'target');
 
         $base->merge($incoming);
 
-        $this->assertTrue($base->hasAlias('123'));
-        $this->assertSame('target', $base->getAlias('123'));
+        $this->assertNotNull($base->aliasFor('123'));
+        $this->assertSame('target', $base->aliasFor('123'));
     }
 }

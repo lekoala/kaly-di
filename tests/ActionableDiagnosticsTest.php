@@ -249,7 +249,7 @@ class ActionableDiagnosticsTest extends TestCase
     public function testExplicitCustomIdIsNotRejected(): void
     {
         $app = new TestApp();
-        $container = new Container(Definitions::create()->set('custom-thing', $app));
+        $container = new Container(Definitions::create()->instance('custom-thing', $app));
 
         $this->assertSame($app, $container->get('custom-thing'));
     }
@@ -259,11 +259,11 @@ class ActionableDiagnosticsTest extends TestCase
      * TypeError already says the container was given where App was
      * expected; the wrapper must propagate that original message (and the
      * exception itself) instead of hiding it behind a bare class name.
-     * The factory contract itself is documented on Definitions::set().
+     * The factory contract itself is documented on Definitions::factory().
      */
     public function testFactoryExpectingAnotherServicePropagatesTheTypeError(): void
     {
-        $container = new Container(Definitions::create()->set(
+        $container = new Container(Definitions::create()->factory(
             TestInterface::class,
             static fn(TestApp $app): TestAlternativeObject => new TestAlternativeObject(),
         ));
@@ -288,7 +288,7 @@ class ActionableDiagnosticsTest extends TestCase
     public function testFactoryExceptionPreservesTypeAndMessage(): void
     {
         $failure = new RuntimeException('template dir missing');
-        $container = new Container(Definitions::create()->set(TestInterface::class, static function () use (
+        $container = new Container(Definitions::create()->factory(TestInterface::class, static function () use (
             $failure,
         ): TestAlternativeObject {
             throw $failure;
@@ -313,9 +313,11 @@ class ActionableDiagnosticsTest extends TestCase
      */
     public function testNestedFactoryFailureIsPreservedWithoutDuplication(): void
     {
-        $container = new Container(Definitions::create()->set('inner', static function (): TestAlternativeObject {
-            throw new RuntimeException('boom');
-        })->set('outer', static fn(ContainerInterface $c): object => $c->get('inner')));
+        $container = new Container(Definitions::create()
+            ->factory('inner', static function (): TestAlternativeObject {
+                throw new RuntimeException('boom');
+            })
+            ->factory('outer', static fn(ContainerInterface $c): object => $c->get('inner')));
 
         try {
             $container->get('outer');
@@ -336,7 +338,7 @@ class ActionableDiagnosticsTest extends TestCase
      */
     public function testConstructorNestedFailureNamesTheRootCauseOnce(): void
     {
-        $container = new Container(Definitions::create()->set('inner', static function (): TestAlternativeObject {
+        $container = new Container(Definitions::create()->factory('inner', static function (): TestAlternativeObject {
             throw new RuntimeException('boom');
         }));
 
@@ -357,14 +359,13 @@ class ActionableDiagnosticsTest extends TestCase
      */
     public function testFactoryCanFetchRegisteredStateFromTheContainer(): void
     {
-        $definitions = Definitions::create()->set(
-            TestAppState::class,
-            new TestAppState(debug: true),
-        )->set(TestInterface::class, static function (Container $c): TestObject {
-            $service = new TestObject();
-            $service->setVal($c->get(TestAppState::class)->isDebug() ? 'debug' : 'prod');
-            return $service;
-        });
+        $definitions = Definitions::create()
+            ->instance(TestAppState::class, new TestAppState(debug: true))
+            ->factory(TestInterface::class, static function (Container $c): TestObject {
+                $service = new TestObject();
+                $service->setVal($c->get(TestAppState::class)->isDebug() ? 'debug' : 'prod');
+                return $service;
+            });
         $container = new Container($definitions);
 
         $service = $container->get(TestInterface::class);

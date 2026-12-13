@@ -41,15 +41,15 @@ final class AliasValidator
     }
 
     /**
-     * An alias must point to a defined id, must not carry its own parameters or
-     * callbacks (they would be silently ignored), and must not create a cycle.
+     * An alias must not carry its own parameters or callbacks (they would be
+     * silently ignored) and must not create a cycle. Target availability is a
+     * resolution concern: it may be an autowirable class or a forward reference.
      *
-     * @param array<string,class-string|object> $values
      * @param array<string,string> $aliases
      * @param array<string,array<string,mixed>> $parameters
      * @param array<string,array<string|int,Closure>> $callbacks
      */
-    public static function assertValid(array $values, array $aliases, array $parameters, array $callbacks): void
+    public static function assertValid(array $aliases, array $parameters, array $callbacks): void
     {
         foreach ($aliases as $alias => $target) {
             // PHP turns numeric-string ids into int array keys; normalize before
@@ -57,9 +57,6 @@ final class AliasValidator
             $alias = (string) $alias;
             if (array_key_exists($alias, $parameters) || array_key_exists($alias, $callbacks)) {
                 throw new DefinitionException("`{$alias}` is an alias and cannot have parameters or callbacks.");
-            }
-            if (!array_key_exists($target, $values) && !array_key_exists($target, $aliases)) {
-                throw new DefinitionException("Alias `{$alias}` points to `{$target}`, which is not defined.");
             }
         }
 

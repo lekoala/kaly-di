@@ -11,25 +11,36 @@ if (ini_get('zend.assertions') !== '-1') {
 }
 
 $cases = [
-    'string' => 'AutoloadProbe\\Replacement',
-    'object' => new stdClass(),
-    'closure' => static fn() => new stdClass(),
+    'string' => static fn(Definitions $definitions, string $id, object $replacement) => $definitions->rebind(
+        $id,
+        'AutoloadProbe\Replacement',
+    ),
+    'object' => static fn(Definitions $definitions, string $id, object $replacement) => $definitions->rebind(
+        $id,
+        $replacement,
+    ),
+    'closure' => static fn(Definitions $definitions, string $id, object $replacement) => $definitions->rebind(
+        $id,
+        static fn(): stdClass => new stdClass(),
+    ),
 ];
 
-foreach ($cases as $label => $replacement) {
-    $id = 'AutoloadProbe\\Service_' . $label;
-    $definitions = Definitions::create()->set($id, new stdClass());
+foreach ($cases as $label => $rebind) {
+    $id = 'AutoloadProbe\Service_' . $label;
+    $definitions = Definitions::create()->instance($id, new stdClass());
 
     $attempts = [];
     $spy = static function (string $class) use (&$attempts): void {
-        $attempts[] = $class;
+        if (!str_starts_with($class, 'Kaly\\')) {
+            $attempts[] = $class;
+        }
     };
 
     // Prepend the spy so it observes even classes Composer could load.
     spl_autoload_register($spy, true, true);
 
     try {
-        $definitions->rebind($id, $replacement);
+        $rebind($definitions, $id, new stdClass());
     } finally {
         spl_autoload_unregister($spy);
     }
@@ -39,4 +50,5 @@ foreach ($cases as $label => $replacement) {
     }
 }
 
-echo "ok\n";
+echo 'ok
+';

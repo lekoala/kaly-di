@@ -44,7 +44,7 @@ class CallbackOrderTest extends TestCase
             ->callback(IOrder2::class, fn(IOrder2 $o) => $o->setOrder('I2'))
             ->callback(OrderParent::class, fn(OrderParent $o) => $o->setOrder('Parent'))
             ->callback(OrderChild::class, fn(OrderChild $o) => $o->setOrder('Child'))
-            ->set('named', OrderChild::class)
+            ->bind('named', OrderChild::class)
             ->callback('named', fn(OrderChild $o) => $o->setOrder('Named'));
 
         $container = new Container($definitions);

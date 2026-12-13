@@ -20,17 +20,18 @@ final readonly class Pipeline
 }
 ```
 
-A parameter factory resolves each service when the consumer is built:
+A deferred parameter resolves each service when the consumer is built:
 
 ```php
+use Kaly\Di\Deferred;
 use Psr\Container\ContainerInterface;
 
 $definitions->parameters(
     Pipeline::class,
-    middlewares: static fn (ContainerInterface $c) => [
+    middlewares: new Deferred(static fn (ContainerInterface $c) => [
         $c->get(AuthenticationMiddleware::class),
         $c->get(AuthorizationMiddleware::class),
-    ],
+    ]),
 );
 ```
 
@@ -45,8 +46,8 @@ $middlewares = [
 
 $definitions->parameters(
     Pipeline::class,
-    middlewares: static fn (ContainerInterface $c) =>
-        array_map($c->get(...), $middlewares),
+    middlewares: new Deferred(static fn (ContainerInterface $c) =>
+        array_map($c->get(...), $middlewares)),
 );
 ```
 
@@ -68,8 +69,8 @@ $handlers = [
 
 $definitions->parameters(
     NotificationService::class,
-    handlers: static fn (ContainerInterface $c) =>
-        array_map($c->get(...), $handlers),
+    handlers: new Deferred(static fn (ContainerInterface $c) =>
+        array_map($c->get(...), $handlers)),
 );
 ```
 
@@ -84,8 +85,8 @@ service id, the same mechanism applies:
 ```php
 $definitions->parameters(
     AuditService::class,
-    logger: static fn (ContainerInterface $c) =>
-        $c->get('logger.audit'),
+    logger: new Deferred(static fn (ContainerInterface $c) =>
+        $c->get('logger.audit')),
 );
 ```
 
@@ -97,8 +98,8 @@ resolves each entry at that point. Choose the shape that matches your needs:
 | Mechanism | Resolution |
 | --- | --- |
 | Array of instances | When the array is built |
-| Closure with `array_map()` | When the consuming service is constructed |
-| Closure returning a generator | During iteration |
+| `Deferred` closure with `array_map()` | When the consuming service is constructed |
+| `Deferred` closure returning a generator | During iteration |
 
 For a consumer accepting an `iterable`, resolution can even be deferred to
 iteration time:
@@ -106,11 +107,11 @@ iteration time:
 ```php
 $definitions->parameters(
     Pipeline::class,
-    middlewares: static function (ContainerInterface $c) use ($middlewares): iterable {
+    middlewares: new Deferred(static function (ContainerInterface $c) use ($middlewares): iterable {
         foreach ($middlewares as $id) {
             yield $c->get($id);
         }
-    },
+    }),
 );
 ```
 
@@ -125,7 +126,7 @@ A `collect()` helper would only be a factory of exactly the closure above:
 
 ```php
 // What collect([A::class, B::class]) would do — nothing more:
-static fn (ContainerInterface $c) => array_map($c->get(...), [A::class, B::class])
+new Deferred(static fn (ContainerInterface $c) => array_map($c->get(...), [A::class, B::class]))
 ```
 
 The explicit form is already compact, statically analyzable, and — unlike a
@@ -133,14 +134,14 @@ dedicated configuration language — lets you reorder, filter, map keys or mix
 service ids and factories freely:
 
 ```php
-middlewares: static fn (ContainerInterface $c) => [
+middlewares: new Deferred(static fn (ContainerInterface $c) => [
     $c->get(AuthenticationMiddleware::class),
     ...array_map($c->get(...), $optionalMiddlewares),
     new FinalFallbackMiddleware(), // not even a service: plain PHP
-],
+]),
 ```
 
-> Collections are ordinary PHP values. Parameter factories let you decide
+> Collections are ordinary PHP values. Deferred parameters let you decide
 > which services belong to a collection, how they are ordered, and when they
 > are resolved, without introducing a separate configuration language.
 

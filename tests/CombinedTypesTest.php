@@ -6,6 +6,7 @@ namespace Kaly\Tests;
 
 use InvalidArgumentException;
 use Kaly\Di\Container;
+use Kaly\Di\Deferred;
 use Kaly\Di\Definitions;
 use Kaly\Di\Injector;
 use Kaly\Di\UnresolvableParameterException;
@@ -49,8 +50,8 @@ class CombinedTypesTest extends TestCase
         $peer = new InheritedTypeScope();
         $ancestor = new InheritedTypeBase();
         $container = Definitions::create()
-            ->set(InheritedTypeScope::class, $peer)
-            ->set(InheritedTypeBase::class, $ancestor)
+            ->instance(InheritedTypeScope::class, $peer)
+            ->instance(InheritedTypeBase::class, $ancestor)
             ->createContainer();
 
         $child = $container->get(InheritedTypeChild::class);
@@ -114,10 +115,12 @@ class CombinedTypesTest extends TestCase
     public function testInvalidTypedVariadicIsRejectedBeforeResolvingDependencies(string $type): void
     {
         $calls = 0;
-        $container = Definitions::create()->set(InheritedTypeBase::class, function () use (&$calls): InheritedTypeBase {
-            $calls++;
-            return new InheritedTypeBase();
-        })->createContainer();
+        $container = Definitions::create()
+            ->factory(InheritedTypeBase::class, function () use (&$calls): InheritedTypeBase {
+                $calls++;
+                return new InheritedTypeBase();
+            })
+            ->createContainer();
         $callable = match ($type) {
             'union' => fn(InheritedTypeBase $dependency, CombinedLeft|CombinedAlternative ...$values): array => $values,
             'intersection' => fn(
@@ -161,7 +164,7 @@ class CombinedTypesTest extends TestCase
 
     /**
      * An explicit value satisfying the whole intersection is accepted: the
-     * configured closure is validated against both members like any
+     * deferred configured value is validated against both members like any
      * explicit argument.
      */
     public function testAnExplicitValueSatisfyingTheIntersectionIsAccepted(): void
@@ -170,7 +173,9 @@ class CombinedTypesTest extends TestCase
             ->parameter(TestObject6::class, 'v', 'test')
             ->parameter(TestObject6::class, 'v2', 'test2')
             ->parameter(TestObject6::class, 'arr', [])
-            ->parameter(TestZIntersectionClass::class, 'v', fn(ContainerInterface $c) => $c->get(TestObject6::class))
+            ->parameter(TestZIntersectionClass::class, 'v', new Deferred(
+                fn(ContainerInterface $c) => $c->get(TestObject6::class),
+            ))
             ->createContainer();
 
         $inst = $container->get(TestZIntersectionClass::class);

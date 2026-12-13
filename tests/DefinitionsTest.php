@@ -6,7 +6,6 @@ namespace Kaly\Tests;
 
 use AssertionError;
 use Kaly\Di\Container;
-use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
 use Kaly\Tests\Mocks\TestAltInterface;
 use Kaly\Tests\Mocks\TestApp;
@@ -27,39 +26,28 @@ final class DefinitionsTestConcrete extends DefinitionsTestAbstract {}
 
 class DefinitionsTest extends TestCase
 {
-    public function testCreateFromArray(): void
+    public function testCreateUsesExplicitRegistrations(): void
     {
-        $arr = [
-            TestInterface::class => TestObject::class,
-            'app' => TestObject::class,
-        ];
-
-        $def = new Definitions($arr);
-        $def2 = Definitions::create($arr);
-
-        $this->assertEquals($def2, $def);
-        $this->assertTrue($def2 !== $def);
+        $def = Definitions::create()->bind(TestInterface::class, TestObject::class)->bind('app', TestObject::class);
 
         $this->assertTrue($def->has(TestInterface::class));
-        $this->assertFalse(!$def->has(TestInterface::class));
-        $this->assertEquals(TestObject::class, $def->get(TestInterface::class));
-        $this->assertEquals(TestObject::class, $def->get('app'));
-        $this->assertNull($def->get('nonexistent'));
+        $this->assertEquals(TestObject::class, $def->definitionFor(TestInterface::class));
+        $this->assertEquals(TestObject::class, $def->definitionFor('app'));
+        $this->assertNull($def->definitionFor('nonexistent'));
         $this->assertFalse($def->has('nonexistent'));
     }
 
     public function testMergeDefinitions(): void
     {
-        $def1 = Definitions::create()->set('obj', TestObject::class);
-        $def2 = Definitions::create()->set('obj2', TestObject2::class);
+        $def1 = Definitions::create()->bind('obj', TestObject::class);
+        $def2 = Definitions::create()->bind('obj2', TestObject2::class);
 
         $def1->parameter(TestObject5::class, 'v', 'provided_value');
         $def1->parameter(TestObject5::class, 'v3', 'retained');
         $def1->callback(TestObject::class, fn($obj) => $obj);
 
-        // parameters and callbacks can come from multiple sources, latest merged wins per key
+        // parameters and callbacks can come from multiple sources when their keys are disjoint
         $def2->parameter(TestObject5::class, 'v2', 'provided value');
-        $def2->parameter(TestObject5::class, 'v', 'overwritten');
         $def2->parameter(TestObject5::class, 'arr', []);
 
         $final = new Definitions();
@@ -68,15 +56,13 @@ class DefinitionsTest extends TestCase
 
         $this->assertTrue($final->has('obj'));
         $this->assertTrue($final->has('obj2'));
-        $this->assertArrayHasKey(TestObject5::class, $final->getParameters());
-        $this->assertSame('overwritten', $final->parametersFor(TestObject5::class)['v']);
+        $this->assertSame('provided_value', $final->parametersFor(TestObject5::class)['v']);
         $this->assertSame('provided value', $final->parametersFor(TestObject5::class)['v2']);
-        $this->assertArrayHasKey(TestObject::class, $final->getCallbacks());
         $this->assertCount(1, $final->callbacksFor(TestObject::class));
 
         $instance = $final->createContainer()->get(TestObject5::class);
         $this->assertInstanceOf(TestObject5::class, $instance);
-        $this->assertSame('overwritten', $instance->v);
+        $this->assertSame('provided_value', $instance->v);
         $this->assertSame('provided value', $instance->v2);
         $this->assertSame('retained', $instance->v3);
         $this->assertSame([], $instance->arr);
@@ -98,25 +84,51 @@ class DefinitionsTest extends TestCase
         $this->assertSame($callbackB, $callbacks[1]);
     }
 
+    public function testDefaultsCompleteOnlyMissingParameters(): void
+    {
+        $definitions = Definitions::create()
+            ->parameter(TestObject5::class, 'v', 'explicit')
+            ->parameter(TestObject5::class, 'v2', null)
+            ->defaults(TestObject5::class, v: 'default', v2: 'not replacing null', arr: ['default']);
+
+        $this->assertSame(
+            ['v' => 'explicit', 'v2' => null, 'arr' => ['default']],
+            $definitions->parametersFor(TestObject5::class),
+        );
+    }
+
+    public function testDefaultsUseNamedArguments(): void
+    {
+        $definitions = Definitions::create()->defaults(TestObject5::class, v: 'one', v2: 'two');
+
+        $this->assertSame(['v' => 'one', 'v2' => 'two'], $definitions->parametersFor(TestObject5::class));
+    }
+
     public function testConfigurationMethodSignatures(): void
     {
         $signatures = [
-            'set' => ['id', 'value'],
+            'instance' => ['id', 'instance'],
+            'factory' => ['id', 'factory'],
             'bind' => ['abstract', 'concrete', 'parameters'],
             'bindConvention' => ['from', 'to'],
-            'rebind' => ['id', 'value', 'expected', 'resetConfiguration'],
+            'parameters' => ['__id', 'params'],
+            'defaults' => ['__id', 'params'],
+            'rebind' => ['id', 'implementation'],
+            'remove' => ['id'],
         ];
 
         foreach ($signatures as $method => $names) {
             $parameters = (new ReflectionMethod(Definitions::class, $method))->getParameters();
             $this->assertSame($names, array_map(static fn($parameter) => $parameter->getName(), $parameters), $method);
         }
-        $this->assertFalse(method_exists(Definitions::class, 'sourceFor'));
+        $this->assertFalse(method_exists(Definitions::class, 'set'));
+        $this->assertFalse(method_exists(Definitions::class, 'get'));
+        $this->assertFalse(method_exists(Definitions::class, 'lock'));
     }
 
-    public function testNullIsNotAValidDefinition(): void
+    public function testNullIsNotAValidInstance(): void
     {
-        $method = new ReflectionMethod(Definitions::class, 'set');
+        $method = new ReflectionMethod(Definitions::class, 'instance');
         $type = $method->getParameters()[1]->getType();
 
         $this->assertInstanceOf(ReflectionType::class, $type);
@@ -126,13 +138,13 @@ class DefinitionsTest extends TestCase
     public function testExpand(): void
     {
         $def = Definitions::create();
-        $def->set('closure', fn(ContainerInterface $c): string => 'result');
-        $def->set('value', TestObject::class);
-        $def->set('service', fn(ContainerInterface $c): object => $c->get(TestObject::class));
+        $def->factory('closure', fn(ContainerInterface $c): object => new TestObject());
+        $def->bind('value', TestObject::class);
+        $def->factory('service', fn(ContainerInterface $c): object => $c->get(TestObject::class));
 
         $container = new Container();
 
-        $this->assertEquals('result', $def->expand('closure', $container));
+        $this->assertInstanceOf(TestObject::class, $def->expand('closure', $container));
         $this->assertEquals(TestObject::class, $def->expand('value', $container));
         $this->assertInstanceOf(TestObject::class, $def->expand('service', $container));
     }
@@ -142,21 +154,21 @@ class DefinitionsTest extends TestCase
         $def = Definitions::create();
         $def->bind(TestInterface::class, TestObject::class);
         $this->assertTrue($def->has(TestInterface::class));
-        $this->assertEquals(TestObject::class, $def->get(TestInterface::class));
+        $this->assertEquals(TestObject::class, $def->definitionFor(TestInterface::class));
 
         // Abstract classes can be bound too
         $def2 = Definitions::create();
         $def2->bind(DefinitionsTestAbstract::class, DefinitionsTestConcrete::class);
-        $this->assertEquals(DefinitionsTestConcrete::class, $def2->get(DefinitionsTestAbstract::class));
+        $this->assertEquals(DefinitionsTestConcrete::class, $def2->definitionFor(DefinitionsTestAbstract::class));
     }
 
     public function testContainerInterfaceCanBeUsedAsDefinitionId(): void
     {
         $def = Definitions::create();
-        $def->set(ContainerInterface::class, Container::class);
+        $def->bind(ContainerInterface::class, Container::class);
 
         $this->assertTrue($def->has(ContainerInterface::class));
-        $this->assertSame(Container::class, $def->get(ContainerInterface::class));
+        $this->assertSame(Container::class, $def->definitionFor(ContainerInterface::class));
     }
 
     public function testContainerInterfaceCanReceiveParametersAndCallbacks(): void
@@ -178,7 +190,7 @@ class DefinitionsTest extends TestCase
         $def->bind(ContainerInterface::class, Container::class);
 
         $this->assertTrue($def->has(ContainerInterface::class));
-        $this->assertSame(Container::class, $def->get(ContainerInterface::class));
+        $this->assertSame(Container::class, $def->definitionFor(ContainerInterface::class));
     }
 
     #[RequiresSetting('zend.assertions', '1')]
@@ -188,6 +200,20 @@ class DefinitionsTest extends TestCase
 
         $this->expectException(AssertionError::class);
         $def->bind(ContainerInterface::class, TestObject::class);
+    }
+
+    public function testServiceIdsListDefinitionsAndAliases(): void
+    {
+        $definitions = Definitions::create()
+            ->bind('service', TestObject::class)
+            ->instance('instance', new TestObject())
+            ->alias('alias', 'service')
+            ->parameter('configuration-only', 'key', 'value');
+
+        $ids = $definitions->serviceIds();
+        sort($ids);
+
+        $this->assertSame(['alias', 'instance', 'service'], $ids);
     }
 
     public function testParameter(): void
@@ -280,28 +306,29 @@ class DefinitionsTest extends TestCase
         $this->assertSame($overwrite, $def->callbacksFor(TestObject::class)['named']);
     }
 
-    public function testLock(): void
+    public function testDefinitionsRemainMutableAfterCreatingAContainer(): void
     {
-        $def = Definitions::create();
-        $this->assertFalse($def->isLocked());
-        $def->lock();
-        $this->assertTrue($def->isLocked());
+        $def = Definitions::create()->bind('first', TestObject::class);
+        $firstContainer = $def->createContainer();
 
-        // Mutating a locked definitions object throws, even without assertions
-        $this->expectException(DefinitionException::class);
-        $this->expectExceptionMessage('locked and cannot be modified');
-        $def->set('something', TestObject::class);
+        $def->bind('second', TestObject2::class);
+        $secondContainer = $def->createContainer();
+
+        $this->assertTrue($firstContainer->has('first'));
+        $this->assertFalse($firstContainer->has('second'));
+        $this->assertTrue($secondContainer->has('first'));
+        $this->assertTrue($secondContainer->has('second'));
     }
 
     public function testCreateContainer(): void
     {
         $def = Definitions::create();
-        $def->set('test', TestObject::class);
+        $def->bind('test', TestObject::class);
         $container = $def->createContainer();
 
         $this->assertInstanceOf(Container::class, $container);
         $this->assertTrue($container->has('test'));
-        $this->assertTrue($def->isLocked());
+        $this->assertFalse($def->has('missing'));
     }
 
     public function testCallbacksForClass(): void
@@ -320,28 +347,27 @@ class DefinitionsTest extends TestCase
         $this->assertSame($childCallback, $callbacks[1]);
     }
 
-    public function testGetValuesAndParameters(): void
+    public function testDefinitionsAndParametersCanBeInspectedIndividually(): void
     {
         $def = Definitions::create();
-        $def->set('z', TestObject::class);
-        $def->set('a', TestObject::class);
-        $this->assertEquals(['z' => TestObject::class, 'a' => TestObject::class], $def->getValues());
+        $def->bind('z', TestObject::class);
+        $def->bind('a', TestObject::class);
+        $this->assertSame(TestObject::class, $def->definitionFor('z'));
+        $this->assertSame(TestObject::class, $def->definitionFor('a'));
 
         $def->parameter('z', 'z', 'z');
         $def->parameter('a', 'a', 'a');
-        $this->assertEquals(['z' => ['z' => 'z'], 'a' => ['a' => 'a']], $def->getParameters());
+        $this->assertSame(['z' => 'z'], $def->parametersFor('z'));
+        $this->assertSame(['a' => 'a'], $def->parametersFor('a'));
     }
 
     public function testAltInterfaceCanBeRegisteredAsObject(): void
     {
         $obj = new TestObject5('v', 'v2', []);
-        $def = Definitions::create([
-            TestAltInterface::class => $obj,
-            TestObject5::class => $obj,
-        ]);
+        $def = Definitions::create()->instance(TestAltInterface::class, $obj)->instance(TestObject5::class, $obj);
 
         $this->assertTrue($def->has(TestAltInterface::class));
-        $this->assertSame($obj, $def->get(TestAltInterface::class));
-        $this->assertSame($obj, $def->get(TestObject5::class));
+        $this->assertSame($obj, $def->definitionFor(TestAltInterface::class));
+        $this->assertSame($obj, $def->definitionFor(TestObject5::class));
     }
 }

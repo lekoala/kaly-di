@@ -27,13 +27,17 @@ verify a contract.
 - `Container` (final): the constructor, `get()`, `has()`.
 - `Injector` (final): the constructor, `invoke()`, `make()`.
 - `Definitions` (final): configuration — `create()`, the constructor,
-  `set()`, `bind()`, `bindConvention()`, `alias()`, `parameter()`,
-  `parameters()`, `parametersFromEnv()`, `callback()`, `rebind()`, `merge()`,
-  `lock()`, `isLocked()`, `createContainer()`; and the read API — `has()`,
-  `get()`, `getAliases()`, `parametersFor()`, `callbacksFor()`.
+  `bind()`, `instance()`, `factory()`, `alias()`, `bindConvention()`,
+  `parameter()`, `parameters()`, `defaults()`, `parametersFromEnv()`,
+  `callback()`, `rebind()`, `remove()`, `merge()`, `createContainer()`; and the
+  read API — `has()`, `definitionFor()`, `aliasFor()`, `parametersFor()`,
+  `callbacksFor()`.
+- `Deferred` (final): the constructor. Its container-side evaluation is a
+  behavioral contract of `Definitions` parameters, not of `Injector`.
 - `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,
-  `getParameterScalarType()`, `getParameterTypeName()`, `getParameterClass()`,
+  `getParameterScalarType()`, `getParameterClassName()`,
+  `getParameterClassNames()`, `getParameterClass()`,
   `getClassName()`, `getShortClassName()`, `getClassNamespace()`.
 - Exceptions, all final: `ContainerException`,
   `ReferenceNotFoundException`, `DefinitionException`,
@@ -68,11 +72,11 @@ composition; resolution never reads the environment.
   Arrays, enums, complex unions and per-parameter override maps remain
   explicit configuration.
 - Everything marked `@internal`: `Parameters`, `ArgumentGuard`, `TypeMatcher`,
-  `ReflectionCache`, `DefinitionGuard`, `AliasValidator`, `ConventionRule`,
-  and the `Definitions` plumbing (`getValues()`,
-  `getParameters()`, `getCallbacks()`, `hasAlias()`, `getAlias()`,
-  `allParametersFor()`, `callbacksForClass()`, `conventionCandidates()`,
-  `expand()`).
+  `ReflectionCache`, `DefinitionGuard`, `DefinitionMerger`, `AliasValidator`,
+  `ConventionRule`, `FactoryDefinition`, `ServiceDelegator`, and the
+  `Definitions` plumbing (`snapshot()`, `allParametersFor()`,
+  `callbacksForClass()`, `conventionCandidates()`, `expand()`), plus
+  `Deferred::resolve()`.
 
 ## Supported versions
 

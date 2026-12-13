@@ -10,14 +10,21 @@ use Psr\Container\ContainerInterface;
 /**
  * Fluent builder for container configuration.
  *
- * Maps identifiers (class names, interfaces, or custom strings) to class names,
- * objects, or factory closures. Also manages constructor parameters and
- * post-construction callbacks.
+ * Each registration method expresses one intention:
+ *
+ * - bind() chooses the class constructed for a service id,
+ * - instance() provides an existing object,
+ * - factory() provides a construction function,
+ * - alias() shares the identity of another service.
+ *
+ * Values configured as parameters are literal values. In particular, a closure
+ * is passed as a closure. Wrap it in Deferred when it must be evaluated against
+ * the container at resolution time.
  *
  * Invalid configuration is reported in two ways, based on its cost:
  *
- * - Unconditional configuration invariants (locking, duplicate ids, merge
- *   collisions, rebind preconditions, illegal factory results) always throw a
+ * - Unconditional configuration invariants (duplicate ids, merge collisions,
+ *   invalid rebind/remove operations, illegal factory results) always throw a
  *   DefinitionException. They are already known and cheap to check, and must
  *   behave identically whether or not assertions are enabled.
  * - Checks that may autoload or reflect code the runtime might never use (class
@@ -28,12 +35,11 @@ use Psr\Container\ContainerInterface;
  * configuration and resolving its real entry points exercises every visited
  * path. Kaly deliberately does not audit the whole graph ahead of time.
  *
- * Read API: has(), get(), getAliases(), parametersFor() and callbacksFor().
- * The raw storage accessors (getValues(), getParameters(), getCallbacks()),
- * the runtime helpers used by the Container
- * (hasAlias(), getAlias(), allParametersFor(), callbacksForClass(),
- * conventionCandidates()) and expand() are internal plumbing; they are not
- * part of the supported public API.
+ * Read API: has(), serviceIds(), definitionFor(), aliasFor(), parametersFor()
+ * and callbacksFor(). The runtime helpers used by the Container (allParametersFor(),
+ * callbacksForClass(), conventionCandidates())
+ * and expand() are internal plumbing; they are not part of the supported
+ * public API.
  */
 final class Definitions
 {
@@ -41,7 +47,7 @@ final class Definitions
      * Store definitions as a map.
      * Typically, the key is a class name or a custom id.
      * Class strings are resolved to a class instance while objects are returned as is.
-     * If the value is a Closure, it is executed as a lazy factory (see expand).
+     * Factory definitions are wrapped so a closure can itself be an instance.
      *
      * @var array<string,class-string|object>
      */
@@ -73,11 +79,6 @@ final class Definitions
     private array $parameters = [];
 
     /**
-     * Lock status
-     */
-    private bool $locked = false;
-
-    /**
      * Naming conventions, in registration order.
      *
      * Conventions never create explicit definitions: they are resolved on
@@ -88,99 +89,66 @@ final class Definitions
     private array $conventions = [];
 
     /**
-     * You can create the definitions with a basic array that maps ids to a class name, an object or a closure.
+     * Create an empty definitions builder.
      *
-     * A closure value is a lazy factory: see set() for the factory signature.
-     *
-     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
+     * Use the explicit registration methods instead of heterogeneous maps:
+     * bind(), instance(), factory() and alias() each have one meaning.
      */
-    public function __construct(array $definitions = [])
-    {
-        foreach ($definitions as $id => $value) {
-            $this->set((string) $id, $value);
-        }
-    }
+    public function __construct() {}
 
     /**
-     * Pre PHP 8.4 helper for a better syntax
-     *
-     * @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions
+     * Pre PHP 8.4 helper for a better syntax.
      */
-    public static function create(array $definitions = []): self
+    public static function create(): self
     {
-        return new self($definitions);
+        return new self();
     }
 
     /**
      * Merge another Definitions object into this one.
      *
-     * Merging is additive: service definitions are never implicitly replaced.
-     * Any service id defined on both sides is a conflict, even when both sides
-     * declare the exact same value, because two modules would own the same
-     * decision. Conflicts are reported before anything is mutated, so a failed
-     * merge leaves this object completely unchanged.
+     * Merging is additive, atomic and strict: service definitions, aliases,
+     * identically named parameters, identically named callbacks and duplicate
+     * convention sources are conflicts, even when both sides declare the exact
+     * same value, because two modules would own the same decision. Conflicts
+     * are reported before anything is mutated, so a failed merge leaves this
+     * object completely unchanged.
      *
-     * Parameters and callbacks keep their existing merge semantics (later
-     * values win per key), since they customize a definition rather than
-     * choosing which implementation owns a service.
+     * Use rebind(), or remove() followed by a fresh registration, after a merge
+     * for an intentional replacement.
      */
     public function merge(Definitions $definitions): self
     {
-        $this->assertNotLocked();
-
-        $incoming = $definitions->getValues();
-        $incomingAliases = $definitions->getAliases();
-
-        $currentIds = array_fill_keys([...array_keys($this->values), ...array_keys($this->aliases)], true);
-        $incomingIds = [...array_keys($incoming), ...array_keys($incomingAliases)];
-        $collisions = array_values(array_filter($incomingIds, static fn(string $id): bool => array_key_exists(
-            $id,
-            $currentIds,
-        )));
-
-        if ($collisions !== []) {
-            sort($collisions);
-            $list = '- ' . implode("\n- ", $collisions);
-            throw new DefinitionException(
-                "Cannot merge definitions because the following service ids are already defined (use rebind() for intentional replacements):\n{$list}",
-            );
-        }
-
-        // Conventions merge additively too: an identical source template on
-        // both sides owns the same decision. Overlapping (but distinct)
-        // templates are allowed; a real ambiguity fails at resolution.
-        $currentFroms = array_map(static fn(ConventionRule $rule): string => $rule->from, $this->conventions);
-        $duplicateFroms = [];
-        foreach ($definitions->conventions as $rule) {
-            if (in_array($rule->from, $currentFroms, true)) {
-                $duplicateFroms[] = $rule->describe();
-            }
-        }
-        if ($duplicateFroms !== []) {
-            sort($duplicateFroms);
-            $list = implode("\n", array_map(static fn(string $rule): string => '- ' . $rule, $duplicateFroms));
-            throw new DefinitionException(
-                "Cannot merge definitions: the following conventions are already defined:\n{$list}\n"
-                . 'Merge is additive and never overrides conventions.',
-            );
-        }
+        DefinitionMerger::assertCompatible([
+            'values' => $this->values,
+            'aliases' => $this->aliases,
+            'callbacks' => $this->callbacks,
+            'parameters' => $this->parameters,
+            'conventions' => $this->conventions,
+        ], [
+            'values' => $definitions->values,
+            'aliases' => $definitions->aliases,
+            'callbacks' => $definitions->callbacks,
+            'parameters' => $definitions->parameters,
+            'conventions' => $definitions->conventions,
+        ]);
 
         // Build the whole result first: a failed merge must leave this object untouched.
-        $values = array_replace($this->values, $incoming);
-        $aliases = array_replace($this->aliases, $incomingAliases);
+        $values = array_replace($this->values, $definitions->values);
+        $aliases = array_replace($this->aliases, $definitions->aliases);
         $conventions = [...$this->conventions, ...$definitions->conventions];
 
         $callbacks = $this->callbacks;
-        foreach ($definitions->getCallbacks() as $key => $entries) {
+        foreach ($definitions->callbacks as $key => $entries) {
             $callbacks[$key] = array_replace($callbacks[$key] ?? [], $entries);
         }
 
         $parameters = $this->parameters;
-        foreach ($definitions->getParameters() as $key => $entries) {
+        foreach ($definitions->parameters as $key => $entries) {
             $parameters[$key] = array_replace($parameters[$key] ?? [], $entries);
         }
 
-        AliasValidator::assertValid($values, $aliases, $parameters, $callbacks);
+        AliasValidator::assertValid($aliases, $parameters, $callbacks);
 
         $this->values = $values;
         $this->aliases = $aliases;
@@ -192,37 +160,24 @@ final class Definitions
     }
 
     /**
-     * @internal Raw definition map used by merge() and the Container.
-     * @return array<string,class-string|object>
-     */
-    public function getValues(): array
-    {
-        return $this->values;
-    }
-
-    /**
-     * @internal Raw callback map used by merge().
-     * @return array<string,array<string|int,Closure>>
-     */
-    public function getCallbacks(): array
-    {
-        return $this->callbacks;
-    }
-
-    /**
-     * @internal Raw parameter map used by merge().
-     * @return array<string,array<string,mixed>>
-     */
-    public function getParameters(): array
-    {
-        return $this->parameters;
-    }
-
-    /**
-     * Create a container from these definitions.
+     * Copy the configuration for a container. PHP arrays isolate later
+     * configuration mutations through copy-on-write; objects are intentionally
+     * shared rather than cloned.
      *
-     * This is a terminal method in the fluent chain. The Container constructor
-     * locks the definitions, so they cannot be modified further afterwards.
+     * @internal Used by the Container constructor.
+     */
+    public function snapshot(): self
+    {
+        return clone $this;
+    }
+
+    /**
+     * Create a container owning a snapshot of these definitions.
+     *
+     * The builder remains mutable: it can be adjusted and used to create other
+     * containers. Configuration arrays are isolated by PHP's copy-on-write
+     * semantics. Objects registered with instance(), and objects captured by
+     * factories or deferred parameters, are not cloned.
      */
     public function createContainer(): Container
     {
@@ -230,7 +185,7 @@ final class Definitions
     }
 
     /**
-     * Check if an id has an explicit definition or is an alias
+     * Check if an id has an explicit definition or is an alias.
      */
     public function has(string $id): bool
     {
@@ -239,35 +194,64 @@ final class Definitions
     }
 
     /**
-     * Get an entry (null when there is no explicit definition)
+     * Every explicitly defined service id, including aliases.
      *
-     * @return class-string|object|null
+     * Configuration-only entries (parameters or callbacks without a service
+     * definition) are not service ids. The order is not part of the contract.
+     *
+     * @return list<string>
      */
-    public function get(string $id): string|object|null
+    public function serviceIds(): array
     {
-        $id = DefinitionGuard::normalizeId($id);
-        return $this->values[$id] ?? null;
+        return array_map(static fn(int|string $id): string => (string) $id, [
+            ...array_keys($this->values),
+            ...array_keys($this->aliases),
+        ]);
     }
 
     /**
-     * Similar to get, but expand any lazy closure using the container.
+     * The explicit definition registered for an id, or null.
+     *
+     * A factory is returned as its original closure; the internal wrapper only
+     * exists to distinguish factories from closure instances.
+     *
+     * @return class-string|object|null
+     */
+    public function definitionFor(string $id): string|object|null
+    {
+        $id = DefinitionGuard::normalizeId($id);
+        $value = $this->values[$id] ?? null;
+        return $value instanceof FactoryDefinition ? $value->factory : $value;
+    }
+
+    /**
+     * Target of an alias, or null when the id is not an alias.
+     */
+    public function aliasFor(string $id): ?string
+    {
+        $id = DefinitionGuard::normalizeId($id);
+        return $this->aliases[$id] ?? null;
+    }
+
+    /**
+     * Similar to definitionFor(), but expand a factory using the container.
+     *
+     * A factory must return the service object. Returning a class-string is
+     * rejected: class construction is expressed with bind(), not hidden inside
+     * a second implicit resolution phase.
      *
      * @internal Runtime helper used by Container::build().
-     * @return string|object|null
+     * @return class-string|object|null
      */
     public function expand(string $id, ContainerInterface $container): string|object|null
     {
         $id = DefinitionGuard::normalizeId($id);
         $entry = $this->values[$id] ?? null;
-        // If we have a closure, run it to get a string or an object
-        if ($entry instanceof Closure) {
-            $entry = $entry($container);
-            if (!is_object($entry) && !is_string($entry)) {
+        if ($entry instanceof FactoryDefinition) {
+            $entry = ($entry->factory)($container);
+            if (!is_object($entry)) {
                 throw new DefinitionException(
-                    "The factory registered for `{$id}` must return an object or a class-string, "
-                    . 'got '
-                    . get_debug_type($entry)
-                    . '.',
+                    "The factory registered for `{$id}` must return an object, got " . get_debug_type($entry) . '.',
                 );
             }
         }
@@ -275,56 +259,64 @@ final class Definitions
     }
 
     /**
-     * Add an entry
+     * Provide an existing object as a service.
      *
-     * A closure value is a lazy factory: it is called with the container as
-     * its only argument and must return an object or a class-string. Factory
-     * parameters are not autowired: declare the parameter as the container
-     * (`ContainerInterface`, or the concrete `Container` — the actual
-     * argument, whose `get()` is generic-typed, so `$c->get(App::class)`
-     * keeps the type of `App` where the PSR `get(): mixed` would lose it)
-     * and fetch other services with `$c->get(...)`.
-     *
-     * @param class-string|object|(Closure(Container): (class-string|object)) $value
+     * The object is shared as-is by every container created from these
+     * definitions. A closure is a valid object value: use this method when the
+     * closure itself is the service.
      */
-    public function set(string $id, string|object $value): self
+    public function instance(string $id, object $instance): self
     {
-        $this->assertNotLocked();
         $id = self::writableId($id);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $id);
-        DefinitionGuard::assertUsableId($id);
-        DefinitionGuard::assertValidDefinition($id, $value);
         assert(
-            DefinitionGuard::isCompatibleReplacement($id, $value),
-            DefinitionGuard::replacementMismatch($id, $value),
+            DefinitionGuard::isCompatibleReplacement($id, $instance),
+            DefinitionGuard::replacementMismatch($id, $instance),
         );
-        $this->values[$id] = $value;
+        $this->values[$id] = $instance;
         return $this;
     }
 
     /**
-     * Bind an interface or abstract class to a concrete class
+     * Register a factory for a service.
      *
-     * $concrete is built as a separate instance: a factory defined for
-     * $concrete is ignored. Use alias() to share the same instance.
+     * The closure is called with the container as its only argument and must
+     * return the service object. Factory parameters are not autowired: declare
+     * the parameter as the container (`ContainerInterface`, or the concrete
+     * `Container` — the actual argument, whose `get()` is generic-typed) and
+     * fetch other services with `$c->get(...)`.
      *
-     * @param class-string $abstract
+     * @param Closure(Container): object $factory
+     */
+    public function factory(string $id, Closure $factory): self
+    {
+        $id = self::writableId($id);
+        DefinitionGuard::assertNotDefined($this->values, $this->aliases, $id);
+        $this->values[$id] = new FactoryDefinition($factory);
+        return $this;
+    }
+
+    /**
+     * Bind a service id to the class constructed for it.
+     *
+     * The id is usually an interface or abstract class, but a custom id can
+     * also describe a construction. `$concrete` is built as a separate
+     * instance: a factory defined for `$concrete` is ignored. Use alias() to share the same instance.
+     *
      * @param class-string $concrete
      * @param array<string,mixed> $parameters Constructor arguments configured for $abstract
      */
     public function bind(string $abstract, string $concrete, array $parameters = []): self
     {
-        $this->assertNotLocked();
         $abstract = self::writableId($abstract);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $abstract);
-        DefinitionGuard::assertUsableId($abstract);
-        assert(interface_exists($abstract) || class_exists($abstract), "Abstraction `{$abstract}` does not exist");
         assert(class_exists($concrete), "Class `{$concrete}` does not exist");
-        assert(is_a($concrete, $abstract, true), "Class `{$concrete}` does not implement `{$abstract}`");
+        assert(
+            !DefinitionGuard::isClassId($abstract) || is_a($concrete, $abstract, true),
+            "Class `{$concrete}` does not implement `{$abstract}`",
+        );
         $this->values[$abstract] = $concrete;
-        foreach ($parameters as $name => $value) {
-            $this->parameter($abstract, (string) $name, $value);
-        }
+        $this->parameters($abstract, ...$parameters);
         return $this;
     }
 
@@ -344,15 +336,18 @@ final class Definitions
      * ```
      *
      * A convention never creates an explicit definition: an explicit `bind()`
-     * (or `set()`/`alias()`) for the same interface wins naturally, and no
-     * `rebind()` is needed to override it. Overlapping conventions are
-     * allowed at registration; when several match the same requested
-     * interface, resolution fails instead of picking one. Only existing
-     * interfaces are eligible, and only at resolution time.
+     * (or `instance()`/`factory()`/`alias()`) for the same interface wins
+     * naturally. Overlapping conventions are allowed at registration; when
+     * several match the same requested interface, resolution fails instead of
+     * picking one. Only existing interfaces are eligible, and only at
+     * resolution time.
+     *
+     * Lifecycle matches bind(): the interface id and the concrete class id are
+     * distinct shared instances. Use explicit alias() entries when several ids
+     * must share one service identity.
      */
     public function bindConvention(string $from, string $to): self
     {
-        $this->assertNotLocked();
         $rule = ConventionRule::parse($from, $to);
         foreach ($this->conventions as $existing) {
             if ($existing->from === $rule->from) {
@@ -395,30 +390,22 @@ final class Definitions
     }
 
     /**
-     * Make an id an alias of an existing definition.
+     * Make an id an alias of another service.
      *
      * get(alias) returns get(target): the same shared instance, configured
-     * once. This is the explicit alternative to a factory that returns another
-     * entry, which would run the target's callbacks a second time for the alias
-     * id.
+     * once. The target may be an explicit definition, another alias, a
+     * convention-backed service, or a concrete autowirable class. Its
+     * availability is validated when it is resolved, which also allows
+     * forward references in a composition.
      *
-     * The target must already be defined (a value or another alias). Aliases
-     * cannot carry their own parameters or callbacks, and alias cycles are
-     * rejected.
+     * Aliases cannot carry their own parameters or callbacks, and alias cycles
+     * are rejected.
      */
     public function alias(string $alias, string $target): self
     {
-        $this->assertNotLocked();
         $alias = self::writableId($alias);
         $target = self::writableId($target);
-        DefinitionGuard::assertUsableId($alias);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $alias);
-
-        if (!array_key_exists($target, $this->values) && !array_key_exists($target, $this->aliases)) {
-            throw new DefinitionException(
-                "Cannot alias `{$alias}` to `{$target}`: no existing definition was found. Define it first with set() or bind().",
-            );
-        }
         AliasValidator::assertHasNoOwnConfiguration($alias, $this->parameters, $this->callbacks);
         if (AliasValidator::wouldCycle($this->aliases, $alias, $target)) {
             throw new DefinitionException("Cannot alias `{$alias}` to `{$target}`: that would create an alias cycle.");
@@ -429,124 +416,71 @@ final class Definitions
     }
 
     /**
-     * @return array<string,string>
+     * Intentionally replace an existing definition.
+     *
+     * A class-string defines a new independent construction, like bind(). An
+     * object is used as the replacement instance, like instance(); a closure is
+     * therefore the service object itself, not a factory. Use remove() followed
+     * by factory() to replace a definition with a factory.
+     *
+     * Constructor parameters and callbacks are intentionally preserved: a
+     * replacement changes the implementation, not the configuration owned by
+     * the id.
+     *
+     * @param class-string|object $implementation
      */
-    public function getAliases(): array
+    public function rebind(string $id, string|object $implementation): self
     {
-        return $this->aliases;
-    }
-
-    /**
-     * @internal Runtime helper used by the Container.
-     */
-    public function hasAlias(string $id): bool
-    {
-        $id = DefinitionGuard::normalizeId($id);
-        return array_key_exists($id, $this->aliases);
-    }
-
-    /**
-     * @internal Runtime helper used by the Container.
-     * Target of an alias, or null when the id is not an alias.
-     */
-    public function getAlias(string $id): ?string
-    {
-        $id = DefinitionGuard::normalizeId($id);
-        return $this->aliases[$id] ?? null;
-    }
-
-    /**
-     * Intentionally replace an existing service definition.
-     *
-     * This is the only operation that replaces a service, and it requires the
-     * id to already be defined. Unlike merge(), which is additive and fails on
-     * conflicts, rebind() expresses a deliberate substitution: an alternate
-     * composition for a test, a demo, or a separate runtime.
-     *
-     * It accepts the same value shapes as set() (class-string, object, closure).
-     * When the id names a class or an interface, the value is checked
-     * statically whenever its actual type is knowable without running
-     * user code: class-strings and concrete objects must be compatible, while
-     * closures stay free because their result is only known at execution time.
-     *
-     * An optional `expected` precondition turns rebind() into a
-     * compare-and-swap: the replacement only happens when the id is still
-     * defined exactly as the caller assumed. The comparison is strict identity
-     * (`!==`), never structural equality. This guards against stale overrides:
-     * when the main composition evolves, a test, demo, mock or CLI variant that
-     * relied on an old implementation fails immediately instead of silently
-     * keeping a wrong assumption.
-     *
-     * ```php
-     * $definitions->rebind(
-     *     StorageInterface::class,
-     *     InMemoryStorage::class,
-     *     expected: DatabaseStorage::class,
-     * );
-     * ```
-     *
-     * rebind() changes the service for the whole container. For a single
-     * consumer that needs a different dependency in the same container,
-     * configure that consumer explicitly instead.
-     *
-     * A closure value is a factory with the same signature as for set():
-     * called with the container as its only argument, never autowired.
-     *
-     * @param class-string|object|(Closure(Container): (class-string|object)) $value
-     * @param class-string|object|null $expected Guard: the id must currently be defined as this exact value
-     * @param bool $resetConfiguration Clear constructor parameters and callbacks registered under $id
-     */
-    public function rebind(
-        string $id,
-        string|object $value,
-        string|object|null $expected = null,
-        bool $resetConfiguration = false,
-    ): self {
-        $this->assertNotLocked();
         $id = self::writableId($id);
         if (!array_key_exists($id, $this->values)) {
             throw new DefinitionException(
-                "Cannot rebind `{$id}`: no existing definition was found. Define it first with set() or bind().",
+                "Cannot rebind `{$id}`: no existing definition was found. Define it first with bind(), instance() or factory().",
             );
         }
-        if ($expected !== null && $this->values[$id] !== $expected) {
-            $current = DefinitionGuard::describeValue($this->values[$id]);
-            $wanted = DefinitionGuard::describeValue($expected);
-            throw new DefinitionException(
-                "Cannot rebind `{$id}`: expected `{$wanted}`, currently defined as `{$current}`.",
-            );
+        if (is_string($implementation)) {
+            assert(class_exists($implementation), "Class `{$implementation}` does not exist");
         }
-        DefinitionGuard::assertUsableId($id);
-        DefinitionGuard::assertValidDefinition($id, $value);
-
-        // Development-only: is a class id bound to a compatible value? The whole
-        // check lives inside assert() so it never autoloads in production.
         assert(
-            DefinitionGuard::isCompatibleReplacement($id, $value),
-            DefinitionGuard::replacementMismatch($id, $value),
+            DefinitionGuard::isCompatibleReplacement($id, $implementation),
+            DefinitionGuard::replacementMismatch($id, $implementation),
         );
 
-        $this->values[$id] = $value;
-        if ($resetConfiguration) {
-            unset($this->parameters[$id], $this->callbacks[$id]);
-        }
+        $this->values[$id] = $implementation;
         return $this;
     }
 
     /**
-     * Provide a parameter for an entry
+     * Remove a service definition or alias, together with the parameters and
+     * callbacks owned by that exact id.
      *
-     * A closure value is resolved lazily: it is called with the container as
-     * its only argument (`Closure(Container): mixed`) and its return value
-     * becomes the parameter value. Closure parameters are not autowired:
-     * declare the parameter as the container and fetch services with
-     * `$c->get(...)`.
+     * Removal is explicit: removing an unknown id is an error. Combined with
+     * a fresh registration, it covers replacements that rebind() does not
+     * express, such as replacing a service with a factory.
+     */
+    public function remove(string $id): self
+    {
+        $id = self::writableId($id);
+        $exists =
+            array_key_exists($id, $this->values)
+            || array_key_exists($id, $this->aliases)
+            || array_key_exists($id, $this->parameters)
+            || array_key_exists($id, $this->callbacks);
+        if (!$exists) {
+            throw new DefinitionException("Cannot remove `{$id}`: no definition, alias or configuration was found.");
+        }
+
+        unset($this->values[$id], $this->aliases[$id], $this->parameters[$id], $this->callbacks[$id]);
+        return $this;
+    }
+
+    /**
+     * Provide a parameter for an entry.
      *
-     * @param mixed $value Literal value or a lazily resolved closure
+     * Values are literal: a closure is passed as a closure. Use Deferred when a
+     * value must be computed against the container at resolution time.
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
-        $this->assertNotLocked();
         $id = self::writableId($id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
         $this->parameters[$id][$name] = $value;
@@ -554,14 +488,34 @@ final class Definitions
     }
 
     /**
-     * Provide a list of parameters for an entry
-     * Used with named params, eg: parameters(Xyz::class, param1: 'somevalue', param2: 'someotherval')
+     * Provide a list of parameters for an entry.
+     *
+     * Used with named parameters, eg:
+     * `parameters(Xyz::class, param1: 'somevalue', param2: 'someotherval')`.
      */
-    public function parameters(string $id, mixed ...$params): self
+    public function parameters(string $__id, mixed ...$params): self
     {
-        $this->assertNotLocked();
-        foreach ($params as $k => $v) {
-            $this->parameter($id, (string) $k, $v);
+        foreach ($params as $name => $value) {
+            $this->parameter($__id, (string) $name, $value);
+        }
+        return $this;
+    }
+
+    /**
+     * Complete missing parameters for an entry.
+     *
+     * Existing keys are never replaced, including keys explicitly set to null.
+     * Uses the same named-argument ergonomics as parameters().
+     */
+    public function defaults(string $__id, mixed ...$params): self
+    {
+        $id = self::writableId($__id);
+        DefinitionGuard::assertNotAlias($this->aliases, $id);
+        foreach ($params as $name => $value) {
+            $name = (string) $name;
+            if (!array_key_exists($name, $this->parameters[$id] ?? [])) {
+                $this->parameters[$id][$name] = $value;
+            }
         }
         return $this;
     }
@@ -581,17 +535,13 @@ final class Definitions
      */
     public function parametersFromEnv(string $class, string $prefix, #[\SensitiveParameter] ?array $env = null): self
     {
-        $this->assertNotLocked();
         DefinitionGuard::assertNotAlias($this->aliases, self::writableId($class));
-
-        foreach (EnvParameters::map($class, $prefix, $env) as $name => $value) {
-            $this->parameter($class, $name, $value);
-        }
+        $this->parameters($class, ...EnvParameters::map($class, $prefix, $env));
         return $this;
     }
 
     /**
-     * Retrieve parameters for an entry
+     * Retrieve parameters for an entry.
      *
      * @return array<string,mixed>
      */
@@ -603,7 +553,7 @@ final class Definitions
 
     /**
      * Retrieve parameters for a class, its binding target and the requested id
-     * (id wins)
+     * (id wins).
      *
      * @internal Runtime helper used by Container::build().
      *
@@ -623,7 +573,7 @@ final class Definitions
     }
 
     /**
-     * Provide a callback to be applied after an entry has been instantiated
+     * Provide a callback to be applied after an entry has been instantiated.
      *
      * The closure is called as `$fn($instance, $container)`: the built
      * instance first, the container second. Callback parameters are not
@@ -633,7 +583,6 @@ final class Definitions
      */
     public function callback(string $id, Closure $fn, ?string $name = null): self
     {
-        $this->assertNotLocked();
         $id = self::writableId($id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
         // Use a stable key so merging definitions never renumbers callbacks. The
@@ -644,7 +593,7 @@ final class Definitions
     }
 
     /**
-     * Retrieve callbacks for an entry
+     * Retrieve callbacks for an entry.
      *
      * @return array<string|int,Closure>
      */
@@ -655,7 +604,7 @@ final class Definitions
     }
 
     /**
-     * Retrieve callbacks for a class and all its ancestors
+     * Retrieve callbacks for a class and all its ancestors.
      *
      * Order: interfaces (alphabetically), then parents (top to bottom), then the class itself.
      *
@@ -690,20 +639,6 @@ final class Definitions
     }
 
     /**
-     * Prevent further modifications
-     */
-    public function lock(): self
-    {
-        $this->locked = true;
-        return $this;
-    }
-
-    public function isLocked(): bool
-    {
-        return $this->locked;
-    }
-
-    /**
      * Normalize an id before storing anything under it. A class id must be
      * written as declared: checked in development only, since it may autoload.
      */
@@ -715,12 +650,5 @@ final class Definitions
             "Id `{$id}` names a class with a different case: use its declared name (`Foo::class`).",
         );
         return $id;
-    }
-
-    private function assertNotLocked(): void
-    {
-        if ($this->locked) {
-            throw new DefinitionException('Definitions are locked and cannot be modified.');
-        }
     }
 }

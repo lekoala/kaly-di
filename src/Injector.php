@@ -34,25 +34,24 @@ final class Injector
 
     /**
      * Invoke any callable and resolve object dependencies using the container.
-     * You can pass named arguments or positional arguments with ...$arguments
+     * You can pass named arguments or positional arguments with the variadic parameter list.
      *
-     * `$callable` is this signature's own first parameter name: a target
-     * parameter named `$callable` must be passed positionally.
+     * The injector only owns the literal names `$__callable` in this
+     * signature: a target parameter named `$__callable` must be passed positionally.
      *
-     * @param callable $callable
-     * @param mixed ...$arguments
+     * @param callable $__callable
      * @return mixed
      * @throws InvalidArgumentException When the arguments are invalid or the
      * callable has a by-reference parameter
      */
-    public function invoke(callable $callable, ...$arguments)
+    public function invoke(callable $__callable, mixed ...$arguments): mixed
     {
-        if ($callable instanceof Closure) {
-            [$reflection, $parameters] = $this->reflect($callable);
+        if ($__callable instanceof Closure) {
+            [$reflection, $parameters] = $this->reflect($__callable);
         } else {
             // Closure::fromCallable() returns a new closure on every call: it
             // could never be found again in the cache.
-            $reflection = new ReflectionFunction(Closure::fromCallable($callable));
+            $reflection = new ReflectionFunction(Closure::fromCallable($__callable));
             $parameters = $reflection->getParameters();
         }
         $flatArguments = Parameters::resolveParameters($parameters, $arguments, $this->container);
@@ -78,26 +77,25 @@ final class Injector
      * other argument must be provided explicitly, have a default value or be
      * nullable. An interface or abstract class cannot be built.
      *
-     * `$class` is this signature's own first parameter name: a constructor
-     * parameter named `$class` must be passed positionally.
+     * The injector only owns the literal names `$__class` in this
+     * signature: a constructor parameter named `$__class` must be passed positionally.
      *
      * @template T of object
-     * @param class-string<T> $class
-     * @param mixed ...$arguments
+     * @param class-string<T> $__class
      * @return T
      * @throws InvalidArgumentException When the class or arguments are invalid,
      * or the constructor has a by-reference parameter
      */
-    public function make(string $class, ...$arguments)
+    public function make(string $__class, mixed ...$arguments): object
     {
         try {
-            [$reflection, $parameters] = ReflectionCache::reflection($class);
+            [$reflection, $parameters] = ReflectionCache::reflection($__class);
         } catch (\ReflectionException) {
-            throw new InvalidArgumentException("Class `{$class}` does not exist");
+            throw new InvalidArgumentException("Class `{$__class}` does not exist");
         }
 
         if (!$reflection->isInstantiable()) {
-            throw new InvalidArgumentException("`{$class}` is not instantiable");
+            throw new InvalidArgumentException("`{$__class}` is not instantiable");
         }
 
         $flatArguments = Parameters::resolveParameters($parameters, $arguments, $this->container);

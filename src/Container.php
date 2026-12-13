@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Kaly\Di;
 
-use Closure;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -39,19 +38,12 @@ final class Container implements ContainerInterface
      */
     private array $instances = [];
 
-    /**
-     * @param Definitions|array<string,class-string|object>|null $definitions
-     */
-    public function __construct(Definitions|array|null $definitions = null)
+    public function __construct(?Definitions $definitions = null)
     {
-        // Create definitions if needed
-        if (is_array($definitions) || is_null($definitions)) {
-            $definitions = new Definitions($definitions ?? []);
-        }
-        // Locking is idempotent: once the composition root has a container,
-        // definitions must not change anymore.
-        $definitions->lock();
-        $this->definitions = $definitions;
+        // Every container owns a configuration snapshot. The builder can keep
+        // evolving and create other containers; objects registered as instances
+        // are intentionally shared rather than cloned.
+        $this->definitions = $definitions === null ? new Definitions() : $definitions->snapshot();
     }
 
     /**
@@ -65,7 +57,7 @@ final class Container implements ContainerInterface
      */
     public function get(string $id): object
     {
-        // Fast path: definitions are locked, so a cached instance implies has($id)
+        // Fast path: configuration is snapshotted, so a cached instance implies has($id)
         $cached = $this->instances[$id] ?? null;
         if ($cached !== null) {
             return $cached;
@@ -103,25 +95,9 @@ final class Container implements ContainerInterface
         // exceptions (Kaly or third-party) keep their type, except a
         // NotFoundExceptionInterface: has($id) already passed, so a nested
         // miss must not pose as this id being missing.
-        if ($this->definitions->hasAlias($id)) {
-            try {
-                $instance = $this->get((string) $this->definitions->getAlias($id));
-                $this->assertMatchesClassId($instance, $id);
-            } catch (NotFoundExceptionInterface $e) {
-                // PSR-11 reserves NotFound for the requested id itself. The
-                // miss comes from the nested resolution (the target, or an
-                // entry the type-check autoload looks up): report it as a
-                // container error, original as previous.
-                throw new ContainerException("Unable to create object `{$id}`: {$e->getMessage()}", 0, $e);
-            } catch (ContainerExceptionInterface $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                throw new ContainerException(
-                    "Unable to create object `{$id}`, " . DefinitionGuard::exceptionDescription($e),
-                    0,
-                    $e,
-                );
-            }
+        $aliasTarget = $this->definitions->aliasFor($id);
+        if ($aliasTarget !== null) {
+            $instance = ServiceDelegator::resolve($this, $id, $aliasTarget);
             return $this->instances[$id] = $instance;
         }
 
@@ -167,7 +143,7 @@ final class Container implements ContainerInterface
         try {
             // A cached instance does not exist yet: build, configure and cache it
             $instance = $this->build($id);
-            $this->assertMatchesClassId($instance, $id);
+            DefinitionGuard::assertMatchesClassId($instance, $id);
             // Callbacks run only once since instances are cached
             $this->configure($instance, $id);
             // Nothing is cached before configure(): a failed resolution leaves
@@ -181,7 +157,7 @@ final class Container implements ContainerInterface
             throw $e;
         } catch (ReferenceNotFoundException $e) {
             // has($id) already passed: this entry exists, a nested get() from a
-            // factory, parameter closure or callback did not. PSR-11 reserves
+            // factory, deferred parameter or callback did not. PSR-11 reserves
             // NotFoundExceptionInterface for the requested id itself.
             throw new ContainerException("Unable to create object `{$id}`: {$e->getMessage()}", 0, $e);
         } catch (\Throwable $e) {
@@ -218,15 +194,18 @@ final class Container implements ContainerInterface
      */
     public function has(string $id): bool
     {
-        // A cached instance implies availability. Definitions are locked after
+        // A cached instance implies availability. Configuration is snapshotted at
         // construction, so this fast path can never disagree with the checks
         // below.
         if (array_key_exists($id, $this->instances)) {
             return true;
         }
-        // There is an explicit definition for it
+        // There is an explicit definition for it. An alias is available only
+        // when its target is available (an explicit service or an autowirable
+        // concrete class); cycles are rejected at configuration time.
         if ($this->definitions->has($id)) {
-            return true;
+            $target = $this->definitions->aliasFor($id);
+            return $target === null || $this->has($target);
         }
         $class = ReflectionCache::canonicalName($id);
         if ($class === null) {
@@ -260,30 +239,6 @@ final class Container implements ContainerInterface
             return false;
         }
         return !ReflectionCache::reflection($class)[0]->isInternal();
-    }
-
-    /**
-     * An entry registered under a class or an interface must produce an
-     * instance of it, whatever its form (factory, object or class name): get()
-     * honors `class-string<T>`. Custom ids may produce any object, including a
-     * short id that only matches a class name case-insensitively (`closure`).
-     *
-     * Only reached for a mismatch, once per resolved service: autoloading the
-     * id here only visits a service the runtime actually uses.
-     *
-     * @throws DefinitionException
-     */
-    private function assertMatchesClassId(object $instance, string $id): void
-    {
-        if ($instance instanceof $id) {
-            return;
-        }
-        if (ReflectionCache::canonicalName($id) === $id) {
-            $type = $instance::class;
-            throw new DefinitionException(
-                "The definition for `{$id}` produced `{$type}`, which does not implement `{$id}`.",
-            );
-        }
     }
 
     /**
@@ -370,13 +325,13 @@ final class Container implements ContainerInterface
 
         $arguments = [];
         foreach ($configured as $paramName => $paramValue) {
-            if ($paramValue instanceof Closure) {
+            if ($paramValue instanceof Deferred) {
                 try {
-                    $arguments[$paramName] = $paramValue($this);
+                    $arguments[$paramName] = $paramValue->resolve($this);
                 } catch (UnresolvableParameterException $e) {
-                    // A configured closure can resolve a nested service. Prefix
-                    // the path with this configured parameter so it does not
-                    // lose the outer frame.
+                    // A deferred parameter can resolve a nested service. Prefix the
+                    // path with this configured parameter so it does not lose
+                    // the outer frame.
                     throw $this->wrapUnresolvableParameter($e, $id, (string) $paramName);
                 }
                 continue;
@@ -437,7 +392,7 @@ final class Container implements ContainerInterface
      * Reject configured parameters that do not exist on the constructor.
      *
      * The constructor signature is already loaded, so this costs nothing and
-     * needs no graph audit. It runs before parameter closures are executed so
+     * needs no graph audit. It runs before deferred parameters are executed so
      * an already invalid configuration cannot trigger side effects.
      *
      * @param class-string $class

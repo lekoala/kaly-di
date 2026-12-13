@@ -14,7 +14,7 @@ use SensitiveParameter;
 
 /**
  * The composition-facing contract: mapped parameters are ordinary parameters,
- * so locking, aliases, overrides and binding-specific values keep their rules.
+ * so aliases, overrides and binding-specific values keep their rules.
  */
 class EnvParametersDefinitionsTest extends TestCase
 {
@@ -81,26 +81,11 @@ class EnvParametersDefinitionsTest extends TestCase
         $this->assertSame('env-url', $config->apiURL);
     }
 
-    public function testLockedDefinitionsFailBeforeReadingTheEnvironment(): void
-    {
-        $definitions = Definitions::create()->lock();
-
-        try {
-            $definitions->parametersFromEnv(EnvConfig::class, 'STRIPE', [
-                'STRIPE_MAX_NETWORK_RETRIES' => 'not-an-integer',
-            ]);
-            $this->fail('Expected the locked definitions to be rejected');
-        } catch (DefinitionException $e) {
-            $this->assertStringContainsString('locked', $e->getMessage());
-        }
-    }
-
     public function testAliasIdFailsEvenWithAnEmptyMapping(): void
     {
-        $definitions = Definitions::create()->set(EnvConfig::class, new EnvConfig('key', 'url'))->alias(
-            EnvNoConstructor::class,
-            EnvConfig::class,
-        );
+        $definitions = Definitions::create()
+            ->instance(EnvConfig::class, new EnvConfig('key', 'url'))
+            ->alias(EnvNoConstructor::class, EnvConfig::class);
 
         try {
             $definitions->parametersFromEnv(EnvNoConstructor::class, 'APP', []);

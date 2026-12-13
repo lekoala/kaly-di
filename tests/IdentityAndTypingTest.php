@@ -39,7 +39,7 @@ class IdentityAndTypingTest extends TestCase
      */
     public function testNestedNotFoundIsNotReportedAsNotFound(): void
     {
-        $di = new Container(Definitions::create()->set('a', fn(Container $c) => $c->get('missing')));
+        $di = new Container(Definitions::create()->factory('a', fn(Container $c) => $c->get('missing')));
         $this->assertTrue($di->has('a'));
 
         try {
@@ -70,7 +70,7 @@ class IdentityAndTypingTest extends TestCase
     public function testSpellingVariantsShareOneCacheEntry(): void
     {
         $instance = new TestObject();
-        $container = Definitions::create()->set(TestObject::class, $instance)->createContainer();
+        $container = Definitions::create()->instance(TestObject::class, $instance)->createContainer();
         $name = TestObject::class;
 
         for ($mask = 0; $mask < 64; $mask++) {
@@ -93,12 +93,11 @@ class IdentityAndTypingTest extends TestCase
     {
         $calls = 0;
         $definition = new TestObject();
-        $di = new Container(Definitions::create()->set(
-            TestInterface::class,
-            $definition,
-        )->callback(TestInterface::class, function () use (&$calls): void {
-            $calls++;
-        }));
+        $di = new Container(Definitions::create()
+            ->instance(TestInterface::class, $definition)
+            ->callback(TestInterface::class, function () use (&$calls): void {
+                $calls++;
+            }));
 
         $this->assertTrue($di->has('\\' . TestInterface::class));
         $this->assertTrue($di->has(strtolower(TestInterface::class)));
@@ -110,7 +109,7 @@ class IdentityAndTypingTest extends TestCase
 
     public function testCustomIdsOnlyIgnoreALeadingBackslash(): void
     {
-        $di = new Container(Definitions::create()->set('app.object', TestObject::class));
+        $di = new Container(Definitions::create()->bind('app.object', TestObject::class));
 
         $this->assertFalse($di->has('App.Object'));
         $this->assertTrue($di->has('\\app.object'));
@@ -126,10 +125,11 @@ class IdentityAndTypingTest extends TestCase
     {
         $calls = 0;
         $object = new TestObject();
-        $definitions = Definitions::create()->set('\\' . TestObject::class, $object)->callback('\\'
-        . TestObject::class, function () use (&$calls): void {
-            $calls++;
-        });
+        $definitions = Definitions::create()
+            ->instance('\\' . TestObject::class, $object)
+            ->callback('\\' . TestObject::class, function () use (&$calls): void {
+                $calls++;
+            });
         $di = new Container($definitions);
 
         $this->assertTrue($definitions->has(TestObject::class));
@@ -150,26 +150,22 @@ class IdentityAndTypingTest extends TestCase
     {
         $this->expectException(AssertionError::class);
         $this->expectExceptionMessage('different case');
-        Definitions::create()->set(strtolower(TestObject::class), new TestObject());
+        Definitions::create()->instance(strtolower(TestObject::class), new TestObject());
     }
 
     public function testAShortCustomIdMayMatchAClassName(): void
     {
-        $di = new Container(Definitions::create()->set('closure', TestObject::class));
+        $di = new Container(Definitions::create()->bind('closure', TestObject::class));
 
         $this->assertInstanceOf(TestObject::class, $di->get('closure'));
     }
 
-    public function testStdClassIsRejectedInAnySpelling(): void
+    public function testStdClassCanBeProvidedExplicitly(): void
     {
-        foreach (['\\stdClass', 'stdclass', 'STDCLASS'] as $id) {
-            try {
-                Definitions::create()->set($id, new TestObject());
-                $this->fail("`{$id}` should be rejected");
-            } catch (DefinitionException $e) {
-                $this->assertStringContainsString('stdClass', $e->getMessage());
-            }
-        }
+        $instance = new stdClass();
+        $di = new Container(Definitions::create()->instance(stdClass::class, $instance));
+
+        $this->assertSame($instance, $di->get(stdClass::class));
     }
 
     public function testInternalClassesAreNotAutowired(): void
@@ -186,13 +182,13 @@ class IdentityAndTypingTest extends TestCase
         $this->assertNull($di->get(TestOptionalClock::class)->now);
 
         $now = new DateTimeImmutable();
-        $di = new Container(Definitions::create()->set(DateTimeImmutable::class, $now));
+        $di = new Container(Definitions::create()->instance(DateTimeImmutable::class, $now));
         $this->assertSame($now, $di->get(TestOptionalClock::class)->now);
     }
 
     public function testInterfaceDefinitionMustProduceAnImplementation(): void
     {
-        $di = new Container(Definitions::create()->set(TestInterface::class, fn() => new stdClass()));
+        $di = new Container(Definitions::create()->factory(TestInterface::class, fn() => new stdClass()));
 
         $this->expectException(DefinitionException::class);
         $this->expectExceptionMessage('does not implement');
@@ -205,7 +201,7 @@ class IdentityAndTypingTest extends TestCase
      */
     public function testConcreteClassDefinitionMustProduceAnInstanceOfIt(): void
     {
-        $di = new Container(Definitions::create()->set(TestObject::class, fn() => new stdClass()));
+        $di = new Container(Definitions::create()->factory(TestObject::class, fn() => new stdClass()));
 
         $this->expectException(DefinitionException::class);
         $this->expectExceptionMessage('does not implement');
@@ -227,7 +223,7 @@ class IdentityAndTypingTest extends TestCase
         spl_autoload_register($loader);
 
         try {
-            $di = new Container(Definitions::create()->set($interface, fn() => new stdClass()));
+            $di = new Container(Definitions::create()->factory($interface, fn() => new stdClass()));
             $this->expectException(DefinitionException::class);
             $di->get($interface);
         } finally {
@@ -237,7 +233,7 @@ class IdentityAndTypingTest extends TestCase
 
     public function testAnAliasMustHonorItsClassId(): void
     {
-        $di = new Container(Definitions::create()->set('bad', new stdClass())->alias(TestInterface::class, 'bad'));
+        $di = new Container(Definitions::create()->instance('bad', new stdClass())->alias(TestInterface::class, 'bad'));
 
         try {
             $di->get(TestInterface::class);
@@ -255,7 +251,7 @@ class IdentityAndTypingTest extends TestCase
         $calls = 0;
         $di = new Container(
             Definitions::create()
-                ->set('app.object', TestObject::class)
+                ->bind('app.object', TestObject::class)
                 ->callback('app.object', function () use (&$calls): void {
                     $calls++;
                 })
@@ -266,15 +262,9 @@ class IdentityAndTypingTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
-    public function testStdClassIsRejectedAsAlias(): void
-    {
-        $this->expectException(DefinitionException::class);
-        Definitions::create()->set('bad', new stdClass())->alias('stdclass', 'bad');
-    }
-
     public function testASubclassSatisfiesAConcreteClassId(): void
     {
-        $di = new Container(Definitions::create()->set(TestParent::class, TestChild::class));
+        $di = new Container(Definitions::create()->bind(TestParent::class, TestChild::class));
 
         $this->assertInstanceOf(TestChild::class, $di->get(TestParent::class));
     }
@@ -287,14 +277,14 @@ class IdentityAndTypingTest extends TestCase
     public function testAnIncompatibleValueIsRejectedAtRegistration(): void
     {
         $this->expectException(AssertionError::class);
-        Definitions::create()->set(TestInterface::class, new stdClass());
+        Definitions::create()->instance(TestInterface::class, new stdClass());
     }
 
     #[RequiresSetting('zend.assertions', '1')]
     public function testAnUnrelatedClassIsRejectedAtRegistration(): void
     {
         $this->expectException(AssertionError::class);
-        Definitions::create()->set(TestObject::class, TestObject2::class);
+        Definitions::create()->bind(TestObject::class, TestObject2::class);
     }
 
     public function testSelfAndParentTypesAreResolved(): void
@@ -302,8 +292,8 @@ class IdentityAndTypingTest extends TestCase
         $same = (new ReflectionMethod(TestSelfTyped::class, 'same'))->getParameters()[0];
         $up = (new ReflectionMethod(TestSelfTyped::class, 'up'))->getParameters()[0];
 
-        $this->assertSame(TestSelfTyped::class, Reflection::getParameterTypeName($same));
-        $this->assertSame(TestParent::class, Reflection::getParameterTypeName($up));
+        $this->assertSame(TestSelfTyped::class, Reflection::getParameterClassName($same));
+        $this->assertSame(TestParent::class, Reflection::getParameterClassName($up));
         $this->assertSame(TestParent::class, Reflection::getParameterClass($up)?->getName());
 
         $injector = new Injector(new Container());
@@ -321,11 +311,5 @@ class IdentityAndTypingTest extends TestCase
             ->callback(TestObject::class, function (): void {}, (string) spl_object_id($anonymous));
 
         $this->assertCount(2, $definitions->callbacksFor(TestObject::class));
-    }
-
-    public function testBindRejectsStdClassAsId(): void
-    {
-        $this->expectException(DefinitionException::class);
-        Definitions::create()->bind(stdClass::class, TestObject::class);
     }
 }

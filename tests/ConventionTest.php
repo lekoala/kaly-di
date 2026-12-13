@@ -133,6 +133,14 @@ class ConventionTest extends TestCase
         $this->assertInstanceOf(ConcreteService::class, $container->get(ConcreteService::class));
     }
 
+    public function testAliasCanTargetAConventionBackedService(): void
+    {
+        $container = $this->definitions()->alias('appointments', Appointments::class)->createContainer();
+
+        $this->assertTrue($container->has('appointments'));
+        $this->assertSame($container->get(Appointments::class), $container->get('appointments'));
+    }
+
     public function testUnmatchedInterfaceStillMisses(): void
     {
         $container = $this->definitions()->createContainer();
@@ -349,7 +357,7 @@ class ConventionTest extends TestCase
         $this->assertSame($first->get(Appointments::class), $first->get(Appointments::class));
         $this->assertNotSame($first->get(Appointments::class), $second->get(Appointments::class));
 
-        // Resolution never materializes bindings into the locked definitions.
+        // Resolution never materializes bindings into the shared definitions.
         $this->assertFalse($definitions->has(Appointments::class));
     }
 

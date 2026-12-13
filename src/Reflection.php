@@ -92,30 +92,54 @@ final class Reflection
     }
 
     /**
-     * The first non-builtin named type of a parameter, without instantiating
+     * Every non-builtin named type of a parameter, without instantiating
      * a ReflectionClass.
      *
-     * On a union, the first non-builtin named type wins. An intersection has
-     * no single class, so null is returned. `self` and `parent` are resolved
+     * A union contributes each object candidate. An intersection has no single
+     * class name and contributes nothing. `self` and `parent` are resolved
      * against the declaring class.
+     *
+     * @return list<class-string>
+     */
+    public static function getParameterClassNames(ReflectionParameter $param): array
+    {
+        $names = [];
+        foreach (self::getParameterTypes($param) as $type) {
+            if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
+                $names[] = TypeMatcher::className($type, $param->getDeclaringClass());
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * The unique object type of a parameter, or null when absent or ambiguous.
+     *
+     * Unlike reading the first member of a union, this method never hides an
+     * ambiguity: `Foo|Bar` returns null and the caller must choose explicitly.
+     * A union containing an intersection branch (a DNF type) is ambiguous too,
+     * even when its only named object branch is unambiguous on its own.
      *
      * @return class-string|null
      */
-    public static function getParameterTypeName(ReflectionParameter $param): ?string
+    public static function getParameterClassName(ReflectionParameter $param): ?string
     {
+        $hasIntersection = false;
         foreach (self::getParameterTypes($param) as $type) {
-            if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-                return TypeMatcher::className($type, $param->getDeclaringClass());
+            if ($type instanceof ReflectionIntersectionType) {
+                $hasIntersection = true;
+                break;
             }
         }
-        return null;
+        $names = self::getParameterClassNames($param);
+        return count($names) === 1 && !$hasIntersection ? $names[0] : null;
     }
 
     /**
      * Resolve the class of a parameter, skipping builtin types.
      *
-     * On a union, the first non-builtin named type wins. An intersection has
-     * no single class, so null is returned.
+     * On a union, null is returned unless exactly one object type is declared.
+     * An intersection has no single class, so null is returned.
      *
      * See https://php.watch/versions/8.0/deprecated-reflectionparameter-methods#getClass.
      *
@@ -123,7 +147,7 @@ final class Reflection
      */
     public static function getParameterClass(ReflectionParameter $param): ?ReflectionClass
     {
-        $name = self::getParameterTypeName($param);
+        $name = self::getParameterClassName($param);
         return $name === null ? null : new ReflectionClass($name);
     }
 

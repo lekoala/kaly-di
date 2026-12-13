@@ -4,8 +4,49 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Breaking
+
+- Replace polymorphic `set()` and definition arrays with explicit
+  `bind()`, `instance()`, `factory()` and `alias()` registration.
+- Service factories must return objects; returning a class-string is rejected.
+- Replace definition locking with per-container configuration snapshots:
+  `lock()` and `isLocked()` are removed, while `Definitions` can keep evolving
+  before another container is created.
+- Simplify `rebind()` to a class-string or object replacement without
+  `expected`/`resetConfiguration`; use the new explicit `remove()` before a
+  factory replacement or a clean re-registration.
+- Make `merge()` strict and atomic for duplicate services, aliases, parameter
+  names, callback keys and convention sources.
+- Rename the technical variadic parameters of `Injector::make()` and
+  `Injector::invoke()` to `$__class` and `$__callable`, and declare their
+  native return types.
+- Replace `Reflection::getParameterTypeName()` with
+  `getParameterClassName()` and `getParameterClassNames()` so ambiguous union
+  object candidates are visible; `getParameterClass()` also returns null for
+  those unions instead of selecting the first object candidate, including DNF
+  unions with an intersection branch.
+- Reject obsolete positional migration forms explicitly: definition arrays
+  passed to `new Definitions()`/`Definitions::create()`, removed positional
+  `rebind()` options, and positional values in named-parameter registration
+  methods.
+- Remove the `stdClass` special case: internal classes are still never
+  autowired, but explicit instances are ordinary definitions.
+- Replace the confusing `Definitions` readers with `serviceIds()`,
+  `definitionFor()` and `aliasFor()` beside `parametersFor()` and
+  `callbacksFor()`.
+
 ### Added
 
+- `Definitions::serviceIds()` lists explicitly defined service ids and aliases
+  for composition diagnostics without exposing raw storage maps.
+- `Definitions::defaults()` completes missing constructor parameters with the
+  same named-argument ergonomics as `parameters()` without replacing explicit
+  values, including explicit `null`.
+- Aliases can target autowirable concrete classes, convention-backed services
+  and definitions registered later; target availability is validated when the
+  alias is resolved.
+- `Literal` marks a configured constructor parameter whose closure must be
+  injected as a value instead of evaluated against the container.
 - `Reflection::getParameterTypes()` exposes the named and intersection types
   declared by a parameter, including union members.
 - `Reflection::getParameterScalarType()` recognizes the four classic scalar
@@ -19,6 +60,10 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Alias resolution is guarded against circular references that only appear
+  after PHP class-name canonicalization (case variants and `class_alias()`),
+  and `has()` follows an alias target consistently for exact and canonical
+  spellings.
 - Resolution failures are actionable: an unresolvable parameter now names
   its declaring class and method, and distinguishes a type that is not a
   loadable class or interface, an interface with no implementation bound, an
@@ -33,9 +78,9 @@ All notable changes to this project are documented in this file.
   cause once instead of duplicating nested wrapper messages. A factory
   whose first parameter cannot accept the container (for example
   `fn (App $app)`) thus surfaces PHP's original `TypeError` message.
-- The factory signatures of `set()`, `rebind()`, `parameter()` and
-  `callback()` are now documented in PHPDoc: factories are called with the
-  container as their only argument and are never autowired.
+- The factory signatures of `factory()` and `callback()` are now documented
+  in PHPDoc: factories are called with the container as their only argument
+  and are never autowired.
 
 ## [0.6.1]
 

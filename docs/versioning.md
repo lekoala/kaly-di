@@ -27,13 +27,16 @@ verify a contract.
 - `Container` (final): the constructor, `get()`, `has()`.
 - `Injector` (final): the constructor, `invoke()`, `make()`.
 - `Definitions` (final): configuration — `create()`, the constructor,
-  `set()`, `bind()`, `bindConvention()`, `alias()`, `parameter()`,
-  `parameters()`, `parametersFromEnv()`, `callback()`, `rebind()`, `merge()`,
-  `lock()`, `isLocked()`, `createContainer()`; and the read API — `has()`,
-  `get()`, `getAliases()`, `parametersFor()`, `callbacksFor()`.
+  `bind()`, `instance()`, `factory()`, `alias()`, `bindConvention()`,
+  `parameter()`, `parameters()`, `defaults()`, `parametersFromEnv()`,
+  `callback()`, `rebind()`, `remove()`, `merge()`, `createContainer()`; and the
+  read API — `has()`, `definitionFor()`, `aliasFor()`, `parametersFor()`,
+  `callbacksFor()`.
+- `Literal` (final readonly): the constructor and its public `value` property.
 - `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,
-  `getParameterScalarType()`, `getParameterTypeName()`, `getParameterClass()`,
+  `getParameterScalarType()`, `getParameterClassName()`,
+  `getParameterClassNames()`, `getParameterClass()`,
   `getClassName()`, `getShortClassName()`, `getClassNamespace()`.
 - Exceptions, all final: `ContainerException`,
   `ReferenceNotFoundException`, `DefinitionException`,
@@ -44,7 +47,8 @@ verify a contract.
 
 Behavioral contracts count as API as much as symbols: `get()`/`has()`
 semantics, id normalization, the resolution precedence, the sharing model
-(shared per container, fresh via the Injector), and the exception rules —
+(shared per container, fresh via the Injector), constructor-parameter closure
+evaluation and the one-level `Literal` unwrapping, and the exception rules —
 `NotFoundExceptionInterface` only for the requested id, every other failure
 normalized by `get()` (see [architecture](./architecture.md)).
 
@@ -68,11 +72,10 @@ composition; resolution never reads the environment.
   Arrays, enums, complex unions and per-parameter override maps remain
   explicit configuration.
 - Everything marked `@internal`: `Parameters`, `ArgumentGuard`, `TypeMatcher`,
-  `ReflectionCache`, `DefinitionGuard`, `AliasValidator`, `ConventionRule`,
-  and the `Definitions` plumbing (`getValues()`,
-  `getParameters()`, `getCallbacks()`, `hasAlias()`, `getAlias()`,
-  `allParametersFor()`, `callbacksForClass()`, `conventionCandidates()`,
-  `expand()`).
+  `ReflectionCache`, `DefinitionGuard`, `AliasValidator`,
+  `ConventionRule`, `FactoryDefinition`, and the
+  `Definitions` plumbing (`allParametersFor()`,
+  `callbacksForClass()`, `conventionCandidates()`, `expand()`).
 
 ## Supported versions
 

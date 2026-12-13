@@ -9,6 +9,9 @@ use Kaly\Di\Container;
 use Kaly\Di\Injector;
 use Kaly\Di\Reflection;
 use Kaly\Tests\Mocks\ReflTestMock;
+use Kaly\Tests\Mocks\ReflTestMockInterface1;
+use Kaly\Tests\Mocks\ReflTestMockInterface2;
+use Kaly\Tests\Mocks\TestAmbiguousArg;
 use Kaly\Tests\Mocks\TestInterface;
 use Kaly\Tests\Mocks\TestObject;
 use Kaly\Tests\Mocks\TestUnionClass;
@@ -25,6 +28,13 @@ trait ReflectionTestTrait {}
 enum ReflectionTestEnum
 {
     case A;
+}
+
+class ReflectionTestDnfArg
+{
+    public function __construct(
+        public (ReflTestMockInterface1&ReflTestMockInterface2)|TestObject $v,
+    ) {}
 }
 
 class ReflectionTest extends TestCase
@@ -281,27 +291,43 @@ class ReflectionTest extends TestCase
         }
     }
 
-    public function testGetParameterTypeName(): void
+    public function testGetParameterClassNames(): void
     {
         $method = (new ReflectionClass(ReflTestMock::class))->getMethod('someMethod');
         $params = $method->getParameters();
 
         // string|int union: no class name
-        $this->assertNull(Reflection::getParameterTypeName($params[0]));
+        $this->assertNull(Reflection::getParameterClassName($params[0]));
         // untyped: no class name
-        $this->assertNull(Reflection::getParameterTypeName($params[1]));
+        $this->assertNull(Reflection::getParameterClassName($params[1]));
         // stdClass
-        $this->assertSame(stdClass::class, Reflection::getParameterTypeName($params[2]));
+        $this->assertSame(stdClass::class, Reflection::getParameterClassName($params[2]));
         // intersection: no single name
-        $this->assertNull(Reflection::getParameterTypeName($params[3]));
+        $this->assertNull(Reflection::getParameterClassName($params[3]));
         // ?stdClass nullable
-        $this->assertSame(stdClass::class, Reflection::getParameterTypeName($params[4]));
+        $this->assertSame(stdClass::class, Reflection::getParameterClassName($params[4]));
         // int builtin
-        $this->assertNull(Reflection::getParameterTypeName($params[5]));
+        $this->assertNull(Reflection::getParameterClassName($params[5]));
 
-        // union with a class member: first non-builtin wins
+        // union with one object member: that unique object type wins
         $constructor = (new ReflectionClass(TestUnionClass::class))->getConstructor();
         $this->assertNotNull($constructor);
-        $this->assertSame(TestObject::class, Reflection::getParameterTypeName($constructor->getParameters()[0]));
+        $this->assertSame(TestObject::class, Reflection::getParameterClassName($constructor->getParameters()[0]));
+
+        $ambiguous = (new ReflectionClass(TestAmbiguousArg::class))->getConstructor()?->getParameters()[0];
+        $this->assertNotNull($ambiguous);
+        $this->assertSame(
+            [TestObject::class, \Kaly\Tests\Mocks\TestObjectB::class],
+            Reflection::getParameterClassNames($ambiguous),
+        );
+        $this->assertNull(Reflection::getParameterClassName($ambiguous));
+
+        // A DNF branch that is an intersection makes the object type ambiguous:
+        // the other named branch is not the unique object type of the parameter.
+        $dnf = (new ReflectionClass(ReflectionTestDnfArg::class))->getConstructor()?->getParameters()[0];
+        $this->assertNotNull($dnf);
+        $this->assertSame([TestObject::class], Reflection::getParameterClassNames($dnf));
+        $this->assertNull(Reflection::getParameterClassName($dnf));
+        $this->assertNull(Reflection::getParameterClass($dnf));
     }
 }

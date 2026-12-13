@@ -2,8 +2,8 @@
 
 Some services consume several implementations of the same interface: a
 pipeline of middlewares, a registry of handlers, a set of formatters. Kaly DI
-has no tags, no collection type and no `reference()` helper — because parameter
-factories already express all of it in plain PHP. This recipe shows how, and
+has no tags, no collection type and no `reference()` helper — because configured
+closures already express all of it in plain PHP. This recipe shows how, and
 explains why no dedicated API is needed.
 
 ## Injecting a list of services
@@ -20,7 +20,7 @@ final readonly class Pipeline
 }
 ```
 
-A parameter factory resolves each service when the consumer is built:
+A configured closure resolves each service when the consumer is built:
 
 ```php
 use Psr\Container\ContainerInterface;
@@ -34,7 +34,7 @@ $definitions->parameters(
 );
 ```
 
-The list of ids is configuration. Extract it, and the factory collapses to a
+The list of ids is configuration. Extract it, and the closure collapses to a
 single `array_map` over the container:
 
 ```php
@@ -91,14 +91,14 @@ $definitions->parameters(
 
 ## When are services resolved?
 
-The factory runs when the consumer is constructed, and `get()` inside it
+The closure runs when the consumer is constructed, and `get()` inside it
 resolves each entry at that point. Choose the shape that matches your needs:
 
 | Mechanism | Resolution |
 | --- | --- |
 | Array of instances | When the array is built |
-| Closure with `array_map()` | When the consuming service is constructed |
-| Closure returning a generator | During iteration |
+| Configured closure with `array_map()` | When the consuming service is constructed |
+| Configured closure returning a generator | During iteration |
 
 For a consumer accepting an `iterable`, resolution can even be deferred to
 iteration time:
@@ -121,11 +121,15 @@ form) instead of yielding.
 
 ## Why no `reference()`, `collect()` or tags?
 
-A `collect()` helper would only be a factory of exactly the closure above:
+A `collect()` helper would only be syntactic sugar for exactly the closure
+above:
 
 ```php
 // What collect([A::class, B::class]) would do — nothing more:
-static fn (ContainerInterface $c) => array_map($c->get(...), [A::class, B::class])
+$definitions->parameters(
+    Pipeline::class,
+    middlewares: static fn (ContainerInterface $c) => array_map($c->get(...), [A::class, B::class]),
+);
 ```
 
 The explicit form is already compact, statically analyzable, and — unlike a
@@ -133,14 +137,17 @@ dedicated configuration language — lets you reorder, filter, map keys or mix
 service ids and factories freely:
 
 ```php
-middlewares: static fn (ContainerInterface $c) => [
-    $c->get(AuthenticationMiddleware::class),
-    ...array_map($c->get(...), $optionalMiddlewares),
-    new FinalFallbackMiddleware(), // not even a service: plain PHP
-],
+$definitions->parameters(
+    Pipeline::class,
+    middlewares: static fn (ContainerInterface $c) => [
+        $c->get(AuthenticationMiddleware::class),
+        ...array_map($c->get(...), $optionalMiddlewares),
+        new FinalFallbackMiddleware(), // not even a service: plain PHP
+    ],
+);
 ```
 
-> Collections are ordinary PHP values. Parameter factories let you decide
+> Collections are ordinary PHP values. Configured closures let you decide
 > which services belong to a collection, how they are ordered, and when they
 > are resolved, without introducing a separate configuration language.
 

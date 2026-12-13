@@ -95,7 +95,7 @@ class ContractTest extends TestCase
     public function testContainerInterfaceIsAnOrdinaryExplicitId(): void
     {
         $other = new Container();
-        $di = new Container(Definitions::create()->set(ContainerInterface::class, $other));
+        $di = new Container(Definitions::create()->instance(ContainerInterface::class, $other));
 
         $this->assertTrue($di->has(ContainerInterface::class));
         $this->assertSame($other, $di->get(ContainerInterface::class));
@@ -125,7 +125,7 @@ class ContractTest extends TestCase
     public function testExplicitContainerInterfaceDefinitionWinsOverTheResolver(): void
     {
         $other = new Container();
-        $di = new Container(Definitions::create()->set(ContainerInterface::class, $other));
+        $di = new Container(Definitions::create()->instance(ContainerInterface::class, $other));
 
         $aware = $di->get(TestContainerAware::class);
 
@@ -135,7 +135,7 @@ class ContractTest extends TestCase
     public function testInjectorCanBeDefinedExplicitly(): void
     {
         $customInjector = new Injector(new Container());
-        $di = new Container([Injector::class => $customInjector]);
+        $di = new Container(Definitions::create()->instance(Injector::class, $customInjector));
 
         $this->assertSame($customInjector, $di->get(Injector::class));
     }
@@ -173,10 +173,14 @@ class ContractTest extends TestCase
     public function testBindDoesNotUseTheFactoryRegisteredForTheConcreteClass(): void
     {
         $calls = 0;
-        $di = new Container(Definitions::create()->set(TestObject::class, function () use (&$calls): TestObject {
-            $calls++;
-            return new TestObject();
-        })->bind(TestInterface::class, TestObject::class));
+        $di = new Container(
+            Definitions::create()
+                ->factory(TestObject::class, function () use (&$calls): TestObject {
+                    $calls++;
+                    return new TestObject();
+                })
+                ->bind(TestInterface::class, TestObject::class),
+        );
 
         $byInterface = $di->get(TestInterface::class);
         $this->assertSame(0, $calls, 'The binding must build the class itself');
@@ -209,12 +213,12 @@ class ContractTest extends TestCase
         $this->assertInstanceOf(TestAlternativeObject::class, $container->get(TestInterface::class));
     }
 
-    public function testAnAliasCanBeBuiltExplicitlyWithASetClosure(): void
+    public function testAFactoryCanDelegateToAnotherService(): void
     {
         $di =
-            new Container(Definitions::create()->set(TestInterface::class, fn(ContainerInterface $c): object => $c->get(
-                TestObject::class,
-            )));
+            new Container(Definitions::create()->factory(TestInterface::class, fn(
+                ContainerInterface $c,
+            ): object => $c->get(TestObject::class)));
 
         $this->assertSame($di->get(TestInterface::class), $di->get(TestObject::class));
     }
@@ -234,7 +238,7 @@ class ContractTest extends TestCase
     public function testAnObjectInDefinitionsIsReusedAcrossContainers(): void
     {
         $object = new TestObject();
-        $definitions = Definitions::create()->set(TestObject::class, $object);
+        $definitions = Definitions::create()->instance(TestObject::class, $object);
 
         $first = new Container($definitions);
         $second = new Container($definitions);
@@ -245,7 +249,7 @@ class ContractTest extends TestCase
 
     public function testAFactoryInDefinitionsIsFreshPerContainer(): void
     {
-        $definitions = Definitions::create()->set(TestObject::class, fn(): TestObject => new TestObject());
+        $definitions = Definitions::create()->factory(TestObject::class, fn(): TestObject => new TestObject());
 
         $first = new Container($definitions);
         $second = new Container($definitions);
@@ -309,13 +313,11 @@ class ContractTest extends TestCase
         }
     }
 
-    public function testConfiguredParameterClosurePreservesTheOuterPath(): void
+    public function testConfiguredClosureParameterPreservesTheOuterPath(): void
     {
-        $definitions = Definitions::create()->parameter(
-            TestNestedRoot::class,
-            'middle',
-            fn(ContainerInterface $c) => $c->get(TestNestedMiddle::class),
-        );
+        $definitions = Definitions::create()->parameters(TestNestedRoot::class, middle: fn(
+            ContainerInterface $c,
+        ) => $c->get(TestNestedMiddle::class));
         $di = new Container($definitions);
 
         try {
@@ -386,7 +388,7 @@ class ContractTest extends TestCase
 
     public function testFactoryExceptionInsideADependencyIsWrappedWithTheCause(): void
     {
-        $di = new Container(Definitions::create()->set(
+        $di = new Container(Definitions::create()->factory(
             TestNestedMiddle::class,
             fn(): object => throw new LogicException('factory boom'),
         ));

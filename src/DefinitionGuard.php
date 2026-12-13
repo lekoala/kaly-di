@@ -7,11 +7,8 @@ namespace Kaly\Di;
 use Closure;
 
 /**
- * Configuration invariants, diagnostics and parameter-lookup helpers for
- * Definitions.
- *
- * Kept out of Definitions so that class stays within the complexity and
- * method-count thresholds; this is an implementation detail.
+ * Shared configuration invariants, diagnostics and parameter-lookup helpers
+ * used by both Definitions and Container.
  *
  * @internal
  */
@@ -106,13 +103,6 @@ final class DefinitionGuard
         }
     }
 
-    public static function assertUsableId(string $id): void
-    {
-        if (strcasecmp(self::normalizeId($id), \stdClass::class) === 0) {
-            throw new DefinitionException('Cannot set stdClass as id');
-        }
-    }
-
     /**
      * The original exception type and message, for a wrapper message.
      *
@@ -173,28 +163,15 @@ final class DefinitionGuard
     }
 
     /**
-     * Development assertion: the value is an object or an existing class name.
-     *
-     * class_exists() may autoload the class, so this check must not run in
-     * production for services the runtime never visits.
-     *
-     * @param class-string|object $value
-     */
-    public static function assertValidDefinition(string $id, string|object $value): void
-    {
-        assert(is_object($value) || class_exists($value), "Value for `{$id}` is not valid");
-    }
-
-    /**
      * Development assertion helper: is a value compatible with a class id (a
-     * class or an interface)? Closures are free (their result is only known at
-     * execution time) and custom ids accept anything. Only called from assert().
+     * class or an interface)? Custom ids accept anything. Only called from
+     * assert().
      *
      * @param class-string|object $value
      */
     public static function isCompatibleReplacement(string $id, string|object $value): bool
     {
-        if ($value instanceof Closure || !self::isClassId($id)) {
+        if (!self::isClassId($id)) {
             return true;
         }
         return is_string($value) ? is_a($value, $id, true) : $value instanceof $id;
@@ -215,6 +192,28 @@ final class DefinitionGuard
         }
         $valueClass = $value::class;
         return "Object `{$valueClass}` does not implement `{$id}`";
+    }
+
+    /**
+     * An entry registered under a class or an interface must produce an
+     * instance of it, whatever its form. Custom ids may produce any object.
+     *
+     * Only reached for a mismatch, once per resolved service: autoloading the
+     * id here only visits a service the runtime actually uses.
+     *
+     * @throws DefinitionException
+     */
+    public static function assertMatchesClassId(object $instance, string $id): void
+    {
+        if ($instance instanceof $id) {
+            return;
+        }
+        if (ReflectionCache::canonicalName($id) === $id) {
+            $type = $instance::class;
+            throw new DefinitionException(
+                "The definition for `{$id}` produced `{$type}`, which does not implement `{$id}`.",
+            );
+        }
     }
 
     /**
@@ -242,7 +241,7 @@ final class DefinitionGuard
      *
      * May autoload, so it is only ever reached from within assert().
      */
-    private static function isClassId(string $id): bool
+    public static function isClassId(string $id): bool
     {
         return ReflectionCache::canonicalName($id) === $id;
     }

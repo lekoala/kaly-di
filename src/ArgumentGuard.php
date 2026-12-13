@@ -179,7 +179,7 @@ final class ArgumentGuard
      * resolution path. A nullable or defaulted parameter whose class does
      * not exist never reaches here: it already received null or its default.
      *
-     * The wording names no Kaly-specific API (no set()/bind()/parameters()):
+     * The wording names no Kaly-specific API (no bind()/factory()/parameters()):
      * the Injector resolves through any PSR-11 container, so the advice
      * must stay true there too.
      */

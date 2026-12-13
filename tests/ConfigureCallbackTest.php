@@ -26,7 +26,7 @@ class ConfigureCallbackTest extends TestCase
     {
         $calls = 0;
         $definitions = Definitions::create()
-            ->set('app.object', TestObject2::class)
+            ->bind('app.object', TestObject2::class)
             ->parameter(TestObject2::class, 'v', 'initial')
             ->callback('app.object', function (TestObject2 $obj) use (&$calls): void {
                 $calls++;
@@ -55,13 +55,12 @@ class ConfigureCallbackTest extends TestCase
     public function testCallbacksOnRemappedParentClassId(): void
     {
         $calls = 0;
-        $definitions = Definitions::create()->set(
-            TestObject::class,
-            TestObjectSub::class,
-        )->callback(TestObject::class, function (TestObject $obj) use (&$calls): void {
-            $calls++;
-            $obj->setVal($obj->getVal() . '+parent');
-        });
+        $definitions = Definitions::create()
+            ->bind(TestObject::class, TestObjectSub::class)
+            ->callback(TestObject::class, function (TestObject $obj) use (&$calls): void {
+                $calls++;
+                $obj->setVal($obj->getVal() . '+parent');
+            });
 
         $di = new Container($definitions);
         $inst = $di->get(TestObject::class);
@@ -81,7 +80,7 @@ class ConfigureCallbackTest extends TestCase
     {
         $events = [];
         $definitions = Definitions::create()
-            ->set('service', TestObject::class)
+            ->bind('service', TestObject::class)
             ->callback(
                 TestObject::class,
                 function () use (&$events): void {

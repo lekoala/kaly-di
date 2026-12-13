@@ -1,96 +1,113 @@
 # Definitions
 
-The `Definitions` object is where you configure your dependency injection container.
-It provides a fluent API for mapping identifiers to classes, objects, or closures,
-and for declaring constructor parameters and post-construction callbacks.
+The `Definitions` object configures the dependency injection container at the
+composition root. It maps identifiers to constructions, object instances,
+factories and aliases, and declares constructor parameters plus post-construction
+callbacks.
 
 ```php
 use Kaly\Di\Definitions;
 
 $definitions = Definitions::create()
-    ->set(\PDO::class, fn () => new \PDO('sqlite::memory:'))
+    ->factory(\PDO::class, fn () => new \PDO('sqlite::memory:'))
     ->bind(LoggerInterface::class, FileLogger::class, ['path' => '/var/log/app.log'])
     ->callback(FileLogger::class, fn (FileLogger $logger) => $logger->open());
 ```
 
-You can also build definitions from an array of `id => class|object|closure`:
+`Definitions::create()` takes no definition array: registration is explicit, so
+the operation performed by each entry is visible at the call site.
 
-```php
-$definitions = Definitions::create([
-    \PDO::class => fn () => new \PDO('sqlite::memory:'),
-    LoggerInterface::class => FileLogger::class,
-]);
-```
+## Registering Services
 
-## Setting Services
-
-The identifier is usually a class or interface name, but it can be any unique string.
+There are four service-registration primitives:
 
 ```php
 $definitions
-    ->set(\PDO::class, new \PDO('sqlite::memory:')) // an object instance
-    ->set('app.cache', MyCache::class);             // a class name (auto-wired)
+    ->bind(LoggerInterface::class, FileLogger::class) // construct FileLogger for this id
+    ->instance(ClockInterface::class, $clock)          // use this existing object
+    ->factory(\PDO::class, fn () => new \PDO($dsn))   // build on first use
+    ->alias('logger', LoggerInterface::class);         // share another service identity
 ```
 
-A closure is a lazy factory: it is executed the first time the id is requested by
-`get()`, and its result is then shared. The closure receives the container as
-its **only** argument: factory parameters are never autowired, so
-`fn (App $app)` fails — declare the parameter as the container and fetch
-services explicitly.
+The identifier is usually a class or interface name, but it can be any unique
+string.
 
-Type the parameter as `Kaly\Di\Container` when you fetch services from it:
-that is the actual argument, and its `get()` is generic-typed, so
-`$c->get(App::class)` keeps the type of `App`. The PSR
-`ContainerInterface` also works (the closure then accepts a wider type), but
-its `get()` returns `mixed`, which loses that typing.
+### `instance()`: an existing object
+
+`instance()` provides an object as-is. Every container created from the same
+definitions shares that object; it is not cloned when a container snapshot is
+created.
+
+```php
+$definitions->instance(\PDO::class, new \PDO('sqlite::memory:'));
+```
+
+A closure is an object like any other. Registering a closure with `instance()`
+means **the closure itself is the service**, not a factory:
+
+```php
+$handler = fn (Request $request): Response => new Response();
+$definitions->instance('app.handler', $handler);
+```
+
+### `factory()`: a deferred construction
+
+A factory is executed the first time the id is requested by `get()`, and its
+object result is then shared. The closure receives the container as its **only**
+argument: factory parameters are never autowired, so `fn (App $app)` fails —
+declare the parameter as the container and fetch services explicitly.
+
+Type the parameter as `Kaly\Di\Container` when you fetch services from it: that
+is the actual argument, and its `get()` is generic-typed, so `$c->get(App::class)`
+keeps the type of `App`. The PSR `ContainerInterface` also works (the closure
+then accepts a wider type), but its `get()` returns `mixed`, which loses that
+typing.
 
 ```php
 use Kaly\Di\Container;
 
-$definitions->set(LoggerInterface::class, function (Container $c) {
-    return new FileLogger($c->get(Config::class));
+$definitions->factory(LoggerInterface::class, function (Container $c): LoggerInterface {
+    return new FileLogger($c->get(Config::class)->logPath);
 });
 ```
 
-When a factory needs application state rather than a service it builds,
-register that state in the container once and fetch it from the factory —
-for instance Kaly's `App`, registered by the application itself:
+When a factory needs application state rather than a service it builds, register
+that state in the container once and fetch it from the factory — for instance
+Kaly's `App`, registered by the application itself:
 
 ```php
-// $definitions->set(App::class, $app); // at the composition root
+// $definitions->instance(App::class, $app); // at the composition root
 
-$definitions->set(RendererInterface::class, static fn (Container $c) => new TemplateRenderer(
-    debug: $c->get(App::class)->isDebug(),
-));
+$definitions->factory(RendererInterface::class, static fn (Container $c): RendererInterface =>
+    new TemplateRenderer(debug: $c->get(App::class)->isDebug()),
+);
 ```
 
-> `null` is not a valid definition. Concrete classes are already auto-wired, so a
-> `null` entry would add nothing.
+A factory must return an object. Returning a class-string is rejected: class
+construction is expressed with `bind()`, not hidden inside a second implicit
+resolution phase. Returning a scalar, `null` or any other non-object is a
+`DefinitionException` once the factory runs.
 
-A service id can only be defined once. Setting or binding an id that is already
-defined throws a `LogicException`; use `rebind()` to replace it intentionally
-(see [Replacing a Definition](#replacing-a-definition)).
+### `bind()`: an independent construction
 
-## Binding Abstractions
-
-Use `bind($abstract, $concrete)` to map an interface or an abstract class to a
-concrete implementation.
+Use `bind($abstract, $concrete)` to choose the concrete class constructed for an
+interface, an abstract class, or a custom service id.
 
 ```php
 $definitions->bind(UserRepositoryInterface::class, SqlUserRepository::class);
 $definitions->bind(AbstractHandler::class, LoggingHandler::class);
+$definitions->bind('app.cache', MyCache::class);
 ```
 
 The optional third argument is an array of named constructor arguments for the
-abstract service id. Each value follows the same rules as
-[`parameters()`](#setting-parameters).
+service id. Each value follows the same rules as [`parameters()`](#setting-parameters).
 
-The concrete class must be compatible with the abstraction. Configuration stays
-explicit: there is no "single interface" auto-detection.
+The concrete class must be compatible with a class or interface id.
+Configuration stays explicit: there is no "single interface" auto-detection.
 
-`bind()` means **"when `$abstract` is requested, build `$concrete` for this id"**. It
-does not mean "`$abstract` is an alias of the `$concrete` entry". The two ids are
-resolved and cached independently:
+`bind()` means **"when this id is requested, build `$concrete` for this id"**.
+It does not mean that the id is an alias of the `$concrete` entry. The two ids
+are resolved and cached independently:
 
 ```php
 $definitions->bind(FooInterface::class, Foo::class);
@@ -101,36 +118,47 @@ $b = $container->get(Foo::class);
 $a === $b; // false: two distinct shared instances
 ```
 
-When you actually want an alias, use `alias()`:
+A service id can only be defined once. Registering the same id twice throws a
+`DefinitionException`; use `rebind()` or `remove()` when replacement is
+intentional (see [Replacing a Definition](#replacing-a-definition)).
+
+### `alias()`: a shared identity
+
+When several ids name the very same service, use `alias()`:
 
 ```php
 $definitions
-    ->set(Foo::class, Foo::class)
+    ->factory(Foo::class, fn () => new Foo())
     ->alias(FooInterface::class, Foo::class);
 
 $container->get(FooInterface::class) === $container->get(Foo::class); // true
 ```
 
 `get(alias)` delegates to `get(target)`: the target is built and configured
-exactly once. The target must already be defined (a value or another alias).
+exactly once. The target may be an explicit definition, another alias, a service
+matched by a convention, or a concrete autowirable class. It can also be
+registered later: target availability is validated when the alias is resolved,
+which permits forward references in a composition.
+
 Aliases cannot carry their own parameters or callbacks, and alias cycles are
-rejected.
+rejected. If the alias itself names a class or an interface, the target object
+must be compatible with it when resolved.
 
 > A factory that returns another entry still works, but it is **not** an alias:
-> the returned object is configured again for the alias id, so its callbacks run a
-> second time. Use `alias()` when you want a true alias.
+> the returned object is configured again for the factory id, so its callbacks
+> can run a second time. Use `alias()` when you want a true alias.
 
 ### `bind()` vs `alias()`
 
 In short: `bind()` **chooses an implementation**, `alias()` **shares an identity**.
 
-|                                        | `bind(Interface, Concrete)`                          | `alias(Interface, Concrete)`            |
-| -------------------------------------- | ---------------------------------------------------- | --------------------------------------- |
-| Resolution                             | Builds `Concrete` for the `Interface` id             | Delegates to `get(Concrete)`            |
-| Identity                               | Distinct instance                                    | Same instance                           |
-| Definition (factory) set on `Concrete` | Ignored                                              | Used                                    |
-| Parameters                             | Those of `Concrete`, overridable for `Interface`     | Those of the target only                |
-| Callbacks                              | Run for the `Interface` entry                        | Those of the target, run once           |
+|                                        | `bind(Interface, Concrete)`                      | `alias(Interface, Concrete)`            |
+| -------------------------------------- | ------------------------------------------------ | --------------------------------------- |
+| Resolution                             | Builds `Concrete` for the `Interface` id         | Delegates to `get(Concrete)`            |
+| Identity                               | Distinct instance                                | Same instance                           |
+| Definition (factory) set on `Concrete` | Ignored                                          | Used                                    |
+| Parameters                             | Those of `Concrete`, overridable for `Interface` | Those of the target only                |
+| Callbacks                              | Run for the `Interface` entry                    | Those of the target, run once           |
 
 Both are useful. `bind()` lets two interfaces share an implementation class
 with independent instances and configurations; `alias()` expresses that they
@@ -142,8 +170,10 @@ are the very same service.
 that class, so a factory registered for the concrete class is **not** used:
 
 ```php
+use Psr\Container\ContainerInterface;
+
 $definitions
-    ->set(DatabaseTaskDispatcher::class, fn (ContainerInterface $c) => new DatabaseTaskDispatcher(
+    ->factory(DatabaseTaskDispatcher::class, fn (ContainerInterface $c) => new DatabaseTaskDispatcher(
         $c->get(TaskStore::class),
         $c->get(TaskRegistry::class),
     ))
@@ -163,7 +193,7 @@ the other ids to it:
 
 ```php
 $definitions
-    ->set(DatabaseTaskDispatcher::class, fn (ContainerInterface $c) => new DatabaseTaskDispatcher(
+    ->factory(DatabaseTaskDispatcher::class, fn (ContainerInterface $c) => new DatabaseTaskDispatcher(
         $c->get(TaskStore::class),
         $c->get(TaskRegistry::class),
     ))
@@ -221,6 +251,13 @@ $definitions
     ->parameters(MyClass::class, debug: true, retries: 3);
 ```
 
+`parameters()` and `defaults()` use native PHP named arguments.
+Their fixed parameter is named `$__id` so application parameters can normally
+use any application-level name. Positional values are rejected: without a name,
+they cannot be matched to a constructor parameter. The only collision is a
+constructor parameter literally named `$__id`; use the singular
+`parameter($id, '__id', $value)` for that exceptional case.
+
 When the values follow an environment naming convention, derive them instead
 of listing them: `parametersFromEnv()` maps the constructor parameters to
 `PREFIX_PARAMETER_NAME` variables and validates the conversions. See
@@ -230,8 +267,27 @@ of listing them: `parametersFromEnv()` maps the constructor parameters to
 $definitions->parametersFromEnv(MyClass::class, 'APP');
 ```
 
-When an id is bound to a class, parameters can be declared for either the id or the
-concrete class. The id takes precedence. Pass the named values directly to
+### Defaults
+
+`defaults()` completes missing parameters with the same named-argument
+ergonomics. Existing keys are never replaced, including keys explicitly set to
+`null`:
+
+```php
+$definitions
+    ->parameters(Mailer::class, host: 'localhost')
+    ->defaults(Mailer::class, host: 'default-host', port: 587, timeout: 30);
+
+// host stays 'localhost'; port and timeout are added.
+```
+
+This is an immediate copy into the normal parameter configuration. There is no
+separate defaults layer at resolution time.
+
+### Parameter lookup
+
+When an id is bound to a class, parameters can be declared for either the id or
+the concrete class. The id takes precedence. Pass the named values directly to
 `bind()` when they belong to that binding. A later `parameters()` or
 `parameter()` call for the same id can add or replace values.
 
@@ -242,34 +298,45 @@ autowired when possible (see
 
 Every configured parameter name must match a constructor parameter of the class
 being built. A name that does not exist is a configuration error: it throws a
-`DefinitionException` at resolution time (before any parameter closure runs),
+`DefinitionException` at resolution time, before any configured closure runs,
 instead of being silently ignored. The message lists the unknown names and the
 available ones.
 
-### Referencing Container Services
+### Configured closures are lazy; literal closures are explicit
 
-To pass a service from the container as a parameter, use a closure that receives the
-container:
+A closure configured as a constructor parameter is evaluated when the consuming
+object is built. It receives the container as its only argument, is not
+autowired, has no cache of its own, and its result is used as-is:
 
 ```php
-$definitions->parameter(
-    MyClass::class,
-    'db',
-    fn (ContainerInterface $c) => $c->get('db.connection'),
+use Psr\Container\ContainerInterface;
+
+$definitions->parameters(
+    Pipeline::class,
+    debug: true,
+    middlewares: static fn (ContainerInterface $c) => [
+        $c->get(AuthenticationMiddleware::class),
+        $c->get(AuthorizationMiddleware::class),
+    ],
 );
 ```
 
-The closure is resolved lazily when the object is instantiated, so it always sees the
-current state of the container.
+This evaluation applies consistently to `parameter()`, `parameters()`,
+`defaults()` and parameter arrays passed to `bind()`.
 
-Because a configured `Closure` is always executed, a constructor that expects a
-closure itself (`__construct(\Closure $handler)`) must receive it wrapped in another
-closure:
+When the constructor must receive the closure itself, wrap it in `Literal`:
 
 ```php
-$handler = fn (Request $r): Response => new Response();
-$definitions->parameter(Router::class, 'handler', fn () => $handler);
+use Kaly\Di\Literal;
+
+$handler = fn (Request $request): Response => new Response();
+$definitions->parameter(Router::class, 'handler', new Literal($handler));
 ```
+
+`Literal` is unwrapped once and its content is transmitted as-is, without
+recursion. Container closure evaluation belongs only to constructor parameters
+configured in `Definitions`; the `Injector` keeps its independent semantics and
+never performs it.
 
 ### Resolution Errors
 
@@ -282,10 +349,10 @@ Unable to create object `App\Root`, cannot resolve parameter: `middle`
 Path: App\Root::$middle -> App\Middle::$leaf -> App\Leaf::$apiKey
 ```
 
-`UnresolvableParameterException` exposes `getObjectId()`, `getParameterName()` and
-`getResolutionPath()`; the path is built from the cause chain, never parsed from
-messages. Only the outermost exception carries the complete path, inner ones carry
-their own suffix.
+`UnresolvableParameterException` exposes `getObjectId()`, `getParameterName()`
+and `getResolutionPath()`; the path is built from the cause chain, never parsed
+from messages. Only the outermost exception carries the complete path, inner
+ones carry their own suffix.
 
 ## Registering Callbacks
 
@@ -303,47 +370,78 @@ Callbacks can be registered for:
 - an implementation of an interface,
 - an inheritance from a parent class.
 
-If multiple callbacks apply, they are executed in a deterministic order: interfaces
-(alphabetically), then parents (top to bottom), then the concrete class, and finally
-id-specific callbacks.
+If multiple callbacks apply, they are executed in a deterministic order:
+interfaces (alphabetically), then parents (top to bottom), then the concrete
+class, and finally id-specific callbacks.
 
 A callback receives the instance, then the container:
 
 ```php
+use Psr\Container\ContainerInterface;
+
 $definitions->callback(MyService::class, function (MyService $service, ContainerInterface $c) {
     $service->setup($c->get(Config::class));
 });
 ```
 
-## Merging and Locking
+A callback can be named. Registering another callback with the same name
+replaces it explicitly:
+
+```php
+$definitions->callback(MyService::class, $configure, 'configure');
+```
+
+Unnamed callbacks use a stable internal key so merging never renumbers them.
+
+## Inspecting Configuration
+
+`Definitions` readers inspect configuration; they never resolve services. In
+particular, `definitionFor('alias')` returns null because an alias is not a
+service definition.
+
+```php
+$definitions->has(Mailer::class);              // explicit definition or alias
+$definitions->serviceIds();                    // service ids and aliases, for diagnostics/composition
+$definitions->definitionFor(Mailer::class);    // class-string, object, factory closure or null
+$definitions->aliasFor('mailer');              // target id or null
+$definitions->parametersFor(Mailer::class);    // configured constructor values
+$definitions->callbacksFor(Mailer::class);     // callbacks explicitly registered for this id
+```
+
+Use the container when the question is resolution (`$container->has()` or
+`$container->get()`), not configuration inspection.
+
+## Composition
 
 ### Merging
 
-You can split your definitions across multiple files and merge them. Merging is
-**additive**: service definitions are never implicitly replaced. Merging two
-definitions that declare the same service id fails with a `DefinitionException`,
-even when both declare the exact same value: two modules that both declare a
-service own the same decision.
+You can split definitions across multiple files and merge them. Merging is
+**additive, strict and atomic**. Nothing is mutated when a conflict exists.
 
 ```php
-$definitions1 = Definitions::create()->set('repository', UserRepository::class);
-$definitions2 = Definitions::create()->set('mailer', Mailer::class);
+$definitions1 = Definitions::create()->bind('repository', UserRepository::class);
+$definitions2 = Definitions::create()->bind('mailer', Mailer::class);
 $definitions1->merge($definitions2); // ok: disjoint ids
 ```
 
-The check runs before anything is merged, so a failed `merge()` leaves the target
-definitions completely unchanged (services, parameters and callbacks alike).
-Conventions merge the same way: an identical source template on both sides is a
-conflict, while distinct (even overlapping) templates coexist.
+A collision is rejected even when both sides declare the exact same value,
+because two modules would own the same decision. Collisions include:
 
-Parameters and callbacks keep their existing merge semantics (later values win
-per key): they customize a definition rather than choosing which implementation
-owns a service.
+- duplicate service ids, whether values or aliases,
+- the same parameter name contributed twice for the same id,
+- the same callback key contributed twice for the same id,
+- the same convention source template declared twice.
+
+Complementary contributions remain allowed: two modules can configure different
+parameters or distinct callbacks for the same service. A failed `merge()` leaves
+the target definitions completely unchanged — services, aliases, parameters,
+callbacks and conventions alike.
 
 ### Replacing a Definition
 
-`rebind()` is the only operation that deliberately replaces an existing service
-definition. It requires the id to already be defined.
+`rebind()` deliberately replaces an existing service definition while keeping
+its constructor parameters and callbacks. It requires the id to already be
+defined.
 
 ```php
 $definitions = applicationDefinitions();
@@ -353,139 +451,100 @@ $definitions = applicationDefinitions();
 $definitions->rebind(MailerInterface::class, FakeMailer::class);
 ```
 
-`rebind()` accepts the same values as `set()` (class name, object, closure). When
-the id names a class or an interface, the value is checked for compatibility whenever it is knowable without running user code: a class name or
-a concrete object must be compatible, while a closure stays free because its
-result is only known at execution time.
+A class-string means a new independent construction, as with `bind()`. An object
+is used as the replacement instance, as with `instance()`:
 
 ```php
-$definitions->rebind(MailerInterface::class, FakeMailer::class);       // class name
-$definitions->rebind(ClockInterface::class, new FrozenClock($now));    // object
-$definitions->rebind(HttpClientInterface::class, fn (ContainerInterface $c) => new FakeHttpClient()); // closure
+$definitions->rebind(MailerInterface::class, FakeMailer::class);    // class name
+$definitions->rebind(ClockInterface::class, new FrozenClock($now)); // object
 ```
 
-Rebinding an id that does not exist is an error, not a new definition: use
-`set()` or `bind()` for that.
-
-#### Resetting a Service’s Configuration
-
-By default, `rebind()` keeps the constructor parameters and callbacks registered
-for the service id. Use `resetConfiguration: true` when the replacement needs
-different configuration:
+A closure is an object, so it is the replacement service itself rather than a
+factory. To replace a definition with a factory, remove the id and register the
+factory explicitly:
 
 ```php
 $definitions
-    ->rebind(
-        MailerInterface::class,
-        FakeMailer::class,
-        expected: SmtpMailer::class,
-        resetConfiguration: true,
-    )
-    ->parameters(MailerInterface::class, messages: []);
+    ->remove(HttpClientInterface::class)
+    ->factory(HttpClientInterface::class, fn () => new FakeHttpClient());
 ```
 
-The reset clears the constructor parameters and callbacks registered under
-`MailerInterface::class`. Configuration under other ids still applies according
-to the usual constructor parameter and callback lookup rules. If the
-`expected:` guard rejects the replacement, the definition and its configuration
-remain intact.
+`remove()` deletes a service definition or alias together with the parameters
+and callbacks owned by that exact id. Removing an unknown id is an error.
+Because removal is explicit, it is also the right primitive when the replacement
+must not inherit the old id configuration.
 
-#### Guarding a Replacement
-
-`rebind()` accepts an optional `expected` precondition. It then behaves as a
-compare-and-swap: the replacement only happens when the id is still defined
-*exactly* as the caller assumed.
-
-```php
-$definitions->rebind(
-    StorageInterface::class,
-    InMemoryStorage::class,
-    expected: DatabaseStorage::class,
-);
-```
-
-If the composition changed in the meantime, the call fails instead of silently
-building on a stale assumption:
-
-```text
-Cannot rebind `StorageInterface`: expected `DatabaseStorage`, currently defined as `CachedStorage`.
-```
-
-The comparison is strict identity (`!==`), never structural equality: a
-class-string is compared by value, and an object or a closure must be the very
-same instance. This is what makes the guard useful for a test, a demo, a mock, a
-CLI variant, or a package adapting a known composition: when the main
-configuration evolves, the override fails immediately instead of carrying an
-outdated hypothesis indefinitely. When the main implementation legitimately
-changes, the override is expected to break and be updated.
-
-Use the named `expected:` argument so the intent stays obvious at the call site.
+Rebinding an id that does not exist is an error, not a new definition: use
+`bind()`, `instance()` or `factory()` for that.
 
 > `rebind()` changes the service for the whole container. It is intended for an
 > alternate composition, such as a test or a separate runtime. For one consumer
-> that needs a different dependency **inside the same container**, configure that
-> consumer explicitly instead:
+> that needs a different dependency **inside the same container**, configure
+> that consumer explicitly instead:
 >
 > ```php
-> $definitions->parameter(
+> $definitions->parameters(
 >     MyService::class,
->     'mailer',
->     fn (ContainerInterface $c) => $c->get(FakeMailer::class),
+>     mailer: fn (ContainerInterface $c) => $c->get(FakeMailer::class),
 > );
 > ```
 
-### Locking
+## Configuration Snapshots
 
-Once a `Definitions` object is locked, it cannot be modified. This prevents runtime
-changes to the container configuration. Any mutator (`set()`, `bind()`,
-`bindConvention()`, `rebind()`, `parameter()`, `parameters()`, `callback()`,
-`merge()`) then throws a `DefinitionException`.
-
-Locking is enforced at runtime, whether or not assertions are enabled, so the
-guarantee holds in production too.
+A `Definitions` object remains mutable after a container is created. Each
+container owns a snapshot of the configuration as it existed at construction
+time:
 
 ```php
-$definitions->lock();
+$production = $definitions->createContainer();
+
+// Adjust the composition for a test or another runtime.
+$definitions->rebind(ClockInterface::class, new FrozenClock($now));
+
+$testing = $definitions->createContainer();
 ```
 
-Locking happens automatically at the composition root: `createContainer()` locks
-before creating the container, and the `Container` constructor locks the
-definitions it receives (`lock()` is idempotent). Mutations must therefore stop
-before the first container is built from a `Definitions` object:
+Configuration arrays are isolated by PHP's copy-on-write semantics. Service
+caches belong to each container. Objects registered with `instance()`, objects
+captured by factories, and objects captured by configured closures remain
+naturally shared; they are not cloned.
 
-```php
-$definitions = Definitions::create()->set(Foo::class, new Foo());
-$container = new Container($definitions);
+Callbacks follow the same distinction. Each container applies the callbacks
+from its own snapshot when it first resolves an entry. When the entry is a
+shared `instance()`, those callbacks therefore run once per container on the
+same object, and their mutations are visible across containers. Use a factory
+when each container must configure a distinct object.
 
-$definitions->set(Bar::class, new Bar()); // DefinitionException: locked
-```
+This replaces the previous locking lifecycle without introducing a snapshot
+architecture: the snapshot is simply a clone made by the `Container`
+constructor.
 
 ### Creating the Container
 
-`createContainer()` is the terminal method of the fluent chain. It locks the
-definitions and creates the container:
+`createContainer()` is a convenience for the end of a fluent chain:
 
 ```php
 $container = Definitions::create()
-    ->set(PDO::class, fn () => new PDO('sqlite::memory:'))
+    ->factory(PDO::class, fn () => new PDO('sqlite::memory:'))
     ->createContainer();
 ```
+
+It is equivalent to `new Container($definitions)`.
 
 ## Configuration Errors and Assertions
 
 Kaly DI puts each check where its cost is reasonable.
 
 **Unconditional configuration invariants** always throw a `DefinitionException`,
-whether or not assertions are enabled. They are already known and cheap to check,
-and require no autoloading or reflection:
+whether or not assertions are enabled. They are already known and cheap to
+check, and require no autoloading or reflection:
 
-- mutating locked definitions,
-- defining the same id twice with `set()` or `bind()`,
+- defining the same id twice,
+- configuring an alias directly,
+- an alias cycle,
 - a `merge()` collision,
-- rebinding an unknown id,
-- a `rebind()` `expected` precondition mismatch,
-- a factory returning something other than an object or a class-string (once it has
-  been executed).
+- rebinding or removing an unknown id,
+- a factory returning a non-object once it has been executed.
 
 ```php
 $definitions->bind(FooInterface::class, Foo::class);
@@ -500,14 +559,14 @@ production (`zend.assertions = -1`), so production never visits services it does
 not use.
 
 `DefinitionException` extends `LogicException` and also implements the PSR-11
-`ContainerExceptionInterface`, because it can surface from `Container::get()` — for
-instance when a factory returns an illegal value.
+`ContainerExceptionInterface`, because it can surface from `Container::get()` —
+for instance when a factory returns an illegal value.
 
 ## Testing the Composition
 
-There is no ahead-of-time graph audit. Kaly resolves only what is actually used, so
-the composition is validated by exercising it: build each real configuration and
-resolve its real entry points.
+There is no ahead-of-time graph audit. Kaly resolves only what is actually used,
+so the composition is validated by exercising it: build each real configuration
+and resolve its real entry points.
 
 ```php
 public function testWebApplicationComposition(): void
@@ -523,42 +582,40 @@ public function testWorkerComposition(): void
 }
 ```
 
-This covers the compositions and entry points actually exercised. A factory with a
-runtime-dependent branch, or a dynamically computed id, can still introduce a path
-your tests did not take; the goal is to cover real configurations, not to prove the
-whole graph.
+This covers the compositions and entry points actually exercised. A factory with
+a runtime-dependent branch, or a dynamically computed id, can still introduce a
+path your tests did not take; the goal is to cover real configurations, not to
+prove the whole graph.
 
 ## The Container Is Not Registered By Default
 
-No identifier is reserved and the container does not register itself, with one
-deliberate exception: `stdClass` cannot be used as a service id or an alias in any
-spelling. It names PHP's generic anonymous object, so such an entry could not be
-distinguished from an arbitrary object value.
-
-In particular, `Psr\Container\ContainerInterface` is not automatically available:
+No identifier is reserved and the container does not register itself. In
+particular, `Psr\Container\ContainerInterface` is not automatically available:
 
 ```php
 $container->has(ContainerInterface::class); // false
 $container->get(ContainerInterface::class); // ReferenceNotFoundException
 ```
 
-If you want an entry for it (or for any container), declare it explicitly — it then
-behaves like any other service:
+If you want an entry for it (or for any container), declare it explicitly — it
+then behaves like any other service:
 
 ```php
-$definitions->set(ContainerInterface::class, $someContainer);
+$definitions->instance(ContainerInterface::class, $someContainer);
 ```
 
-Factories and callbacks receive the container as an argument; they never need it as
-an autowired dependency. The resolver does provide the current container to a
+Factories and callbacks receive the container as an argument; they never need it
+as an autowired dependency. The resolver does provide the current container to a
 constructor or callable parameter typed exactly `Psr\Container\ContainerInterface`,
 but that is a resolution capability, not an entry — see the
 [architecture notes](./architecture.md).
 
-Note that `parameter()` and `callback()` do not create a definition: `has()` only
-reports entries registered with `set()` (or `bind()`).
+Note that `parameter()` and `callback()` do not create a definition: `has()`
+only reports entries registered with `bind()`, `instance()`, `factory()` or
+`alias()`.
 
 ## Shared vs Fresh
 
-`Definitions` configures what `Container::get()` returns. `get()` always returns a
-shared instance. For a fresh instance, see the [Injector](./injector.md).
+`Definitions` configures what `Container::get()` returns. `get()` always returns
+a shared service for the same id. Use the independent `Injector` when a fresh
+concrete instance is required; see [Injector](./injector.md).

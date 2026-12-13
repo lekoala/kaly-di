@@ -54,26 +54,25 @@ class ResolutionOrderTest extends TestCase
             $originalCalls++;
             return new TestObject();
         };
+        $interfaceCallback = static function (TestInterface $instance) use (&$interfaceCallbacks): void {
+            $interfaceCallbacks[] = $instance;
+        };
         $definitions = Definitions::create()
-            ->set(TestInterface::class, $original)
+            ->factory(TestInterface::class, $original)
             ->alias('alias', TestInterface::class)
             ->alias('alias-chain', 'alias')
-            ->callback(TestInterface::class, function (TestInterface $instance) use (&$interfaceCallbacks): void {
-                $interfaceCallbacks[] = $instance;
-            })
+            ->callback(TestInterface::class, $interfaceCallback)
             ->callback(TestAlternativeObject::class, function (TestAlternativeObject $instance) use (
                 &$classCallbacks,
             ): void {
                 $classCallbacks[] = $instance;
             })
-            ->rebind(
-                TestInterface::class,
-                function () use (&$replacementCalls): TestAlternativeObject {
-                    $replacementCalls++;
-                    return new TestAlternativeObject();
-                },
-                expected: $original,
-            );
+            ->remove(TestInterface::class)
+            ->factory(TestInterface::class, function () use (&$replacementCalls): TestAlternativeObject {
+                $replacementCalls++;
+                return new TestAlternativeObject();
+            })
+            ->callback(TestInterface::class, $interfaceCallback);
         $container = $definitions->createContainer();
         $concrete = $concreteFirst ? $container->get(TestAlternativeObject::class) : null;
         $shared = null;

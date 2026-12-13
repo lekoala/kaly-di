@@ -79,16 +79,14 @@ class ContainerTest extends TestCase
         $this->assertEquals([], $inst->names);
 
         // With definitions, the array is provided to the variadic parameter
-        $diWithParams = new Container(
-            Definitions::create()->parameter(TestVariadicArg::class, 'names', ['a', 'b'])->lock(),
-        );
+        $diWithParams = new Container(Definitions::create()->parameter(TestVariadicArg::class, 'names', ['a', 'b']));
         $instWithParams = $diWithParams->get(TestVariadicArg::class);
         $this->assertEquals(['a', 'b'], $instWithParams->names);
     }
 
     public function testItThrowsWhenPassingNonArrayToNamedVariadicContainer(): void
     {
-        $di = new Container(Definitions::create()->parameter(TestVariadicArg::class, 'names', 'not-an-array')->lock());
+        $di = new Container(Definitions::create()->parameter(TestVariadicArg::class, 'names', 'not-an-array'));
 
         $this->expectException(ContainerException::class);
         try {
@@ -103,18 +101,16 @@ class ContainerTest extends TestCase
 
     /**
      * Internal PHP classes are values or resources, not services: they are
-     * never auto-wired, and stdClass cannot even be used as an id.
+     * never auto-wired, but they can be provided explicitly.
      */
     public function testItDoesNotAutowireStdClass(): void
     {
         $di = new Container();
         $this->assertFalse($di->has(stdClass::class));
 
-        // You cannot use stdClass as id
-        $this->expectException(DefinitionException::class);
-        $di = new Container([
-            stdClass::class => TestObject::class,
-        ]);
+        $instance = new stdClass();
+        $di = new Container(Definitions::create()->instance(stdClass::class, $instance));
+        $this->assertSame($instance, $di->get(stdClass::class));
     }
 
     /**
@@ -133,11 +129,9 @@ class ContainerTest extends TestCase
         $inst2 = $di->get(TestObject::class);
         $this->assertInstanceOf(TestObject::class, $inst2);
 
-        // It can use a simple array mapping
-        $di = new Container([
-            TestInterface::class => TestObject::class,
-        ]);
-        $inst = $di->get(TestInterface::class);
+        // A custom service id can use the same construction binding
+        $di = new Container(Definitions::create()->bind('service', TestObject::class));
+        $inst = $di->get('service');
         $this->assertInstanceOf(TestInterface::class, $inst);
     }
 
@@ -170,7 +164,7 @@ class ContainerTest extends TestCase
     {
         // Counter is incremented when constructing the object
         TestObject2::$counter = 0;
-        $di = new Container(Definitions::create()->set(
+        $di = new Container(Definitions::create()->factory(
             TestObject2::class,
             fn(): TestObject2 => new TestObject2('lazy'),
         ));
@@ -197,7 +191,9 @@ class ContainerTest extends TestCase
     public function testItCanUseObjectDefinitions(): void
     {
         $app = new TestExtendedApp(__DIR__);
-        $di = new Container(Definitions::create()->set(TestExtendedApp::class, $app)->set(TestApp::class, $app));
+        $di = new Container(
+            Definitions::create()->instance(TestExtendedApp::class, $app)->instance(TestApp::class, $app),
+        );
 
         $this->assertSame($app, $di->get(TestExtendedApp::class));
         $this->assertSame($app, $di->get(TestApp::class));
@@ -230,13 +226,13 @@ class ContainerTest extends TestCase
         $this->assertTrue($di->has(TestObject::class));
         $this->assertFalse($di->has(TestInterface::class));
 
-        $di2 = new Container(Definitions::create()->set(TestObject::class, new TestObject()));
+        $di2 = new Container(Definitions::create()->instance(TestObject::class, new TestObject()));
         $this->assertTrue($di2->has(TestObject::class));
 
         $di3 = new Container(Definitions::create()->bind(TestInterface::class, TestObject::class));
         $this->assertTrue($di3->has(TestInterface::class));
 
-        $di4 = new Container(Definitions::create()->set('custom', TestObject::class));
+        $di4 = new Container(Definitions::create()->bind('custom', TestObject::class));
         $this->assertTrue($di4->has('custom'));
         $this->assertFalse($di4->has('unknown'));
     }
@@ -278,7 +274,7 @@ class ContainerTest extends TestCase
         }
     }
 
-    public function testUnknownConfiguredParameterIsRejectedBeforeParameterClosuresRun(): void
+    public function testUnknownConfiguredParameterIsRejectedBeforeConfiguredClosuresRun(): void
     {
         $called = false;
         $mark = function () use (&$called): string {
@@ -341,7 +337,7 @@ class ContainerTest extends TestCase
 
         $definitions = Definitions::create()
             // lazy pdo
-            ->set(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
+            ->factory(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
             // parameters array
             ->parameters(TestObject4::class, bar: 'bar-value', baz: 'baz-value', arr: ['a', 'b', 'c']);
 
@@ -360,10 +356,9 @@ class ContainerTest extends TestCase
     public function testBuildWithMultipleServicesOfSameType(): void
     {
         $definitions = Definitions::create()
-            ->set(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
-            ->set('backupDb', fn(): \PDO => new PDO('sqlite::memory:'))
-            ->parameter(TestObjectTwoPdosVal::class, 'backupDb', fn(ContainerInterface $c) => $c->get('backupDb'))
-            ->lock();
+            ->factory(PDO::class, fn(): \PDO => new PDO('sqlite::memory:'))
+            ->factory('backupDb', fn(): \PDO => new PDO('sqlite::memory:'))
+            ->parameters(TestObjectTwoPdosVal::class, backupDb: fn(ContainerInterface $c) => $c->get('backupDb'));
 
         $di = new Container($definitions);
         $inst = $di->get(TestObjectTwoPdosVal::class);
@@ -386,7 +381,7 @@ class ContainerTest extends TestCase
     {
         $pdo = new PDO('sqlite::memory:');
         $definitions = Definitions::create()
-            ->set(PDO::class, $pdo)
+            ->instance(PDO::class, $pdo)
             ->parameter(TestObject4::class, 'bar', 'bar-value')
             ->parameter(TestObject4::class, 'baz', 'baz-value')
             ->parameter(TestObject4::class, 'arr', ['a', 'b', 'c'])
@@ -473,7 +468,7 @@ class ContainerTest extends TestCase
     public function testBuildWithServicesCallbacks(): void
     {
         $definitions = Definitions::create()
-            ->set('custom', TestObject::class)
+            ->bind('custom', TestObject::class)
             ->callback('custom', function (TestObject $obj): void {
                 $this->assertEquals('class', $obj->getVal()); // set by the class callback
                 $obj->setVal('service');
@@ -519,13 +514,11 @@ class ContainerTest extends TestCase
     {
         $resolved = false;
         $definitions = Definitions::create()
-            ->bind(TestInterface::class, TestObject6::class, [
-                'v' => static function () use (&$resolved): string {
-                    $resolved = true;
-                    return 'first';
-                },
-                'v2' => 'from binding',
-            ])
+            ->bind(TestInterface::class, TestObject6::class, ['v2' => 'from binding'])
+            ->parameters(TestInterface::class, v: static function () use (&$resolved): string {
+                $resolved = true;
+                return 'first';
+            })
             ->bind(TestAltInterface::class, TestObject6::class, ['v' => 'alt'])
             ->parameters(TestObject6::class, v: 'default', v2: 'v2', arr: [])
             ->parameters(TestInterface::class, v2: 'from parameters');

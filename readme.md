@@ -21,6 +21,8 @@ container itself.
 - **Strongly Typed Definitions:** define dependencies in PHP for full IDE support.
 - **Conventions, then explicit composition:** `bindConvention()` derives implementations, `parametersFromEnv()` derives scalar configuration; `bind()` and `parameters()` express every exception.
 - **Fail-fast composition:** duplicate service definitions are rejected; intentional overrides use `rebind()`.
+- **Lazy configured closures:** constructor-parameter closures are evaluated against the container; `Literal` marks the rare closure-valued parameter.
+- **Independent containers:** each container owns a configuration snapshot and its own service cache.
 - **Predictable errors:** configuration invariants throw `DefinitionException`; development-only checks use `assert()`.
 - **Autowiring:** concrete user classes are resolved automatically; bind interfaces when needed. Internal PHP classes (`PDO`, `DateTimeImmutable`...) are never autowired: define them.
 - **Predictable `has()`:** true for explicit definitions/bindings or instantiable concrete classes; constructor resolution may still fail in `get()`.
@@ -42,7 +44,7 @@ use Kaly\Di\Injector;
 
 // 1. Configure the graph at the composition root
 $definitions = Definitions::create()
-    ->set(\PDO::class, fn () => new \PDO('sqlite::memory:'))
+    ->factory(\PDO::class, fn () => new \PDO('sqlite::memory:'))
     ->bind(LoggerInterface::class, FileLogger::class);
 
 // 2. Create the container
@@ -68,7 +70,7 @@ $injector->make(Foo::class);   // fresh concrete instance, independent of Defini
 
 ## Resolution order
 
-1. **Explicit configuration** — `set()`, `bind()`, `parameters()`, `alias()`.
+1. **Explicit configuration** — `bind()`, `instance()`, `factory()`, `parameters()`, `alias()`.
 2. **Conventions** — `bindConvention()` for implementations, `parametersFromEnv()` for values.
 3. **Autowiring** — a concrete class resolves its object dependencies by type.
 4. **Fail explicitly** — an ambiguous or missing dependency is an error, never a guess.
@@ -152,7 +154,8 @@ Reflection::getShortClassName($object); // e.g. "MyService"
 Reflection::getClassNamespace(MyService::class); // e.g. "App\Service"
 Reflection::getParameterTypes($reflectionParameter); // named/intersection types
 Reflection::getParameterScalarType($reflectionParameter); // ?ReflectionNamedType
-Reflection::getParameterTypeName($reflectionParameter); // ?class-string
+Reflection::getParameterClassName($reflectionParameter); // ?class-string, null when ambiguous
+Reflection::getParameterClassNames($reflectionParameter); // list<class-string>
 Reflection::getParameterClass($reflectionParameter); // ?ReflectionClass
 ```
 
@@ -186,15 +189,14 @@ dependency explicitly.
 Kaly DI puts each check where its cost is reasonable:
 
 - **Unconditional configuration invariants** always throw a `DefinitionException`,
-  whether or not assertions are enabled: mutating locked definitions, defining the
-  same id twice, a `merge()` collision, rebinding an unknown id, a `rebind()`
-  precondition mismatch, or a factory returning an illegal value once it has run.
+  whether or not assertions are enabled: defining the same id twice,
+  a `merge()` collision, rebinding or removing an unknown id, or a factory
+  returning an illegal value once it has run.
   These facts are already known and cheap to check.
 - **Invalid arguments and unsupported signatures** are rejected regardless of
   assertion settings. `Injector` throws an `InvalidArgumentException` before
   resolving dependencies. `Container::get()` rejects unknown configured parameter
-  names with a `DefinitionException` before evaluating configured parameter
-  closures. Type mismatches and by-reference parameters are checked after those
+  names with a `DefinitionException` before evaluating configured closures. Type mismatches and by-reference parameters are checked after those
   closures run and surface as a `ContainerException` wrapping the
   `InvalidArgumentException`.
 - **Checks that may autoload or reflect code the runtime might never use** (class
@@ -226,7 +228,7 @@ whole graph.
 
 `DefinitionException` extends `LogicException` and also implements the PSR-11
 `ContainerExceptionInterface`, because it can surface from `Container::get()` — for
-instance when a factory returns something other than an object or a class-string.
+instance when a factory returns a non-object.
 
 ## Examples and Testing
 

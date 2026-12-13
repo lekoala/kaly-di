@@ -40,8 +40,7 @@ class InjectorTest extends TestCase
         $definitions = Definitions::create()
             ->parameter(TestObject5::class, 'v', 'from definitions')
             ->parameter(TestObject5::class, 'v2', 'from definitions v2')
-            ->parameter(TestObject5::class, 'arr', [])
-            ->lock();
+            ->parameter(TestObject5::class, 'arr', []);
 
         $container = new Container($definitions);
         $injectorContainer = new Injector($container);
@@ -428,8 +427,7 @@ class InjectorTest extends TestCase
             Definitions::create()
                 ->parameter(TestObject5::class, 'v', 'from definitions')
                 ->parameter(TestObject5::class, 'v2', 'from definitions v2')
-                ->parameter(TestObject5::class, 'arr', [])
-                ->lock(),
+                ->parameter(TestObject5::class, 'arr', []),
         );
         $injector = new Injector($container);
 

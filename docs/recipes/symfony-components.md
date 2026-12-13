@@ -25,7 +25,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CommandLoader\ContainerCommandLoader;
 
-$definitions->set(
+$definitions->factory(
     Application::class,
     static function (ContainerInterface $c): Application {
         $app = new Application('My Application');
@@ -65,7 +65,7 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 $definitions
-    ->set(EventDispatcher::class, static function (ContainerInterface $c): EventDispatcher {
+    ->factory(EventDispatcher::class, static function (ContainerInterface $c): EventDispatcher {
         $dispatcher = new EventDispatcher();
         $dispatcher->addSubscriber($c->get(AuditSubscriber::class));
         return $dispatcher;

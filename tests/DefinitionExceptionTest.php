@@ -32,21 +32,12 @@ class DefinitionExceptionTest extends TestCase
         $this->assertInstanceOf(ContainerExceptionInterface::class, $exception);
     }
 
-    public function testMutatingLockedDefinitionsThrows(): void
+    public function testDuplicateCustomIdThrows(): void
     {
-        $definitions = Definitions::create()->set('service', TestObject::class)->lock();
+        $definitions = Definitions::create()->bind('service', TestObject::class);
 
         $this->expectException(DefinitionException::class);
-        $this->expectExceptionMessage('locked');
-        $definitions->set('other', TestObject::class);
-    }
-
-    public function testDuplicateSetThrows(): void
-    {
-        $definitions = Definitions::create()->set('service', TestObject::class);
-
-        $this->expectException(DefinitionException::class);
-        $definitions->set('service', TestObject2::class);
+        $definitions->bind('service', TestObject2::class);
     }
 
     public function testDuplicateBindThrows(): void
@@ -59,8 +50,8 @@ class DefinitionExceptionTest extends TestCase
 
     public function testMergeCollisionThrows(): void
     {
-        $base = Definitions::create()->set('a', TestObject::class);
-        $incoming = Definitions::create()->set('a', TestObject2::class);
+        $base = Definitions::create()->bind('a', TestObject::class);
+        $incoming = Definitions::create()->bind('a', TestObject2::class);
 
         $this->expectException(DefinitionException::class);
         $base->merge($incoming);
@@ -74,32 +65,25 @@ class DefinitionExceptionTest extends TestCase
         $definitions->rebind('mailer', TestObject::class);
     }
 
-    public function testRebindExpectedMismatchThrows(): void
+    public function testStdClassCanBeAnExplicitInstance(): void
     {
-        $definitions = Definitions::create()->bind(TestInterface::class, TestObject::class);
+        $instance = new stdClass();
+        $container = Definitions::create()->instance(stdClass::class, $instance)->createContainer();
 
-        $this->expectException(DefinitionException::class);
-        $definitions->rebind(TestInterface::class, TestObject::class, expected: TestObject2::class);
-    }
-
-    public function testStdClassIdThrows(): void
-    {
-        $definitions = Definitions::create();
-
-        $this->expectException(DefinitionException::class);
-        $this->expectExceptionMessage('stdClass');
-        $definitions->set(stdClass::class, TestObject::class);
+        $this->assertSame($instance, $container->get(stdClass::class));
     }
 
     public function testInvalidFactoryResultThrowsFromGet(): void
     {
-        $container = Definitions::create()->set('bad', fn() => null)->createContainer();
+        $container = Definitions::create()
+            ->factory('bad', fn() => null)
+            ->createContainer();
 
         try {
             $container->get('bad');
             $this->fail('Expected a DefinitionException');
         } catch (DefinitionException $e) {
-            $this->assertStringContainsString('must return an object or a class-string', $e->getMessage());
+            $this->assertStringContainsString('must return an object', $e->getMessage());
             // The configuration error is preserved, not wrapped in a ContainerException
             $this->assertNull($e->getPrevious());
         }
@@ -107,7 +91,7 @@ class DefinitionExceptionTest extends TestCase
 
     public function testInvalidFactoryResultIsNotWrapped(): void
     {
-        $container = new Container(Definitions::create()->set('bad', fn(): int => 42));
+        $container = new Container(Definitions::create()->factory('bad', fn(): int => 42));
 
         $this->expectException(DefinitionException::class);
         $container->get('bad');

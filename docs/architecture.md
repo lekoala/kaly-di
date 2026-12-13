@@ -26,7 +26,7 @@ The library is composed of six main classes:
 3. **`Parameters`** *(internal)*: A static helper using Reflection to analyze callables and match types with container entries.
 4. **`Injector`**: A standalone utility for creating fresh instances and invoking callables. It depends only on PSR-11.
 5. **`ReflectionCache`** *(internal)*: Caches immutable reflection metadata (constructor signatures and class hierarchy) for the duration of the process.
-6. **`Reflection`** *(@api)*: Pure reflection helpers with no container dependency (`tryClass`, `getParameterTypes`, `getParameterScalarType`, `getParameterTypeName`, `getParameterClass`, `getClassName`, `getShortClassName`, `getClassNamespace`). Safe to use anywhere.
+6. **`Reflection`** *(@api)*: Pure reflection helpers with no container dependency (`tryClass`, `getParameterTypes`, `getParameterScalarType`, `getParameterClassName`, `getParameterClassNames`, `getParameterClass`, `getClassName`, `getShortClassName`, `getClassNamespace`). Safe to use anywhere.
 
 ## Design Decisions
 
@@ -63,7 +63,7 @@ time in `Definitions`, at the composition root:
 | Need                                              | Mechanism          |
 | ------------------------------------------------- | ------------------ |
 | Choose an implementation                          | `bind()`           |
-| Provide a custom construction                     | `set()` + factory  |
+| Provide a custom construction                     | `factory()`        |
 | Configure an instance after construction          | `callback()`       |
 | Intentionally replace a service                   | `rebind()`         |
 | Share one instance across ids                     | `alias()`          |
@@ -73,14 +73,12 @@ If behavior must be added around the container itself, wrap it behind
 `ContainerInterface` at the composition root rather than reproducing those
 invariants.
 
-### No reserved ids (except `stdClass`), no self-registration
+### No reserved ids, no self-registration
 
-The container never registers itself and no identifier is reserved, with one
-deliberate exception: `stdClass` is rejected as a service id or alias in any
-spelling (`stdclass`, `\stdClass`). It names PHP's generic anonymous object, so a
-`stdClass` entry could not be distinguished from an arbitrary object value;
-`Definitions` therefore refuses it instead of reserving surprising behavior.
-Every other id is ordinary, including `ContainerInterface`:
+The container never registers itself and no identifier is reserved. `stdClass`
+follows the same rule as every internal PHP class: it is never autowired, but an
+application can provide an explicit instance if it really needs one. Every id is
+ordinary, including `ContainerInterface`:
 
 ```php
 $container->has(ContainerInterface::class); // false
@@ -91,14 +89,14 @@ $container->get(ContainerInterface::class); // ReferenceNotFoundException
 otherwise it is not found.
 
 ```php
-$definitions->set(ContainerInterface::class, $someContainer);
+$definitions->instance(ContainerInterface::class, $someContainer);
 ```
 
 Factories and callbacks receive the container as an explicit argument of the
 composition code:
 
 ```php
-$definitions->set(
+$definitions->factory(
     Foo::class,
     fn (ContainerInterface $c) => new Foo($c->get(Bar::class)),
 );
@@ -150,7 +148,7 @@ make(Foo::class)
     => Definitions for Foo itself are not applied
 
 new service definition
-    => set() / bind()
+    => bind() / instance() / factory()
 
 naming convention
     => bindConvention(), computed on demand, no scan
@@ -163,7 +161,7 @@ duplicate definition
 intentional replacement
     => rebind()
     => existing definition required
-    => optional guard: expected current definition (identity)
+    => parameters and callbacks intentionally preserved
 
 merge()
     => additive composition
@@ -258,20 +256,26 @@ foreach ($requests as $request) {
 `ReflectionCache` is process-wide: recreating a container does not throw away the
 reflection cost, it only resets the service cache.
 
-Building a container locks its `Definitions` (`lock()` is idempotent, so sharing
-one `Definitions` object across several containers is fine): configuration must
-not change once a container serves it.
+Every container owns a snapshot of its `Definitions` as they existed when the
+container was constructed. The builder remains mutable and can create further
+containers with an adjusted configuration. PHP arrays isolate those snapshots
+through copy-on-write; objects registered with `instance()` are intentionally
+shared rather than cloned.
 
-The same `Definitions` object can be shared by several containers. Whether an entry
-is shared *between* those containers depends on how it was declared:
+Whether an entry is shared *between* containers depends on how it was declared:
 
 ```php
 // an object is stored in Definitions: shared between all containers built from them
-$definitions->set(Foo::class, new Foo());
+$definitions->instance(Foo::class, new Foo());
 
 // a factory closure produces one instance per container, at first get()
-$definitions->set(Foo::class, fn () => new Foo());
+$definitions->factory(Foo::class, fn () => new Foo());
 ```
+
+Callbacks are part of each container's configuration snapshot, but a shared
+`instance()` remains one object: every container applies its own callbacks to
+that same object on first resolution. Their mutations are therefore visible
+across containers. Use a factory when each container needs a distinct object.
 
 ### `has()` reports known or instantiable entries
 
@@ -290,7 +294,7 @@ resources rather than services, and must be defined. A parameter typed
 `?\DateTimeImmutable $now = null` therefore falls back to its default unless
 `DateTimeImmutable` is defined.
 
-Ids have one canonical form, applied both when registering (`set()`, `bind()`,
+Ids have one canonical form, applied both when registering (`bind()`, `instance()`, `factory()`,
 `rebind()`, `alias()`, `parameter()`, `callback()`) and when resolving:
 
 - a leading backslash is always dropped: `'\Foo'` is `'Foo'`, `'\app.cache'` is
@@ -308,7 +312,7 @@ names and objects are already rejected at registration in development. To map an
 id to an unrelated class, use a custom id (`'app.logger'`).
 
 `NotFoundExceptionInterface` is only thrown for the requested id itself. When a
-factory, a parameter closure, a callback or the type check of an alias id looks
+factory, a configured closure, a callback or the type check of an alias id looks
 up a missing entry, the outer `get()` throws a `ContainerException` with the
 original exception as previous, so a PSR-11 consumer never mistakes it for a
 missing entry.
@@ -390,17 +394,16 @@ but cannot honour (invalid values, colliding names, bad prefixes).
 Kaly DI separates two kinds of checks:
 
 - **Unconditional configuration invariants** throw a `DefinitionException`
-  regardless of assertion settings: locking, duplicate ids, `merge()` collisions,
-  `rebind()` preconditions, and illegal factory results. They are already known and
+  regardless of assertion settings: duplicate ids, `merge()` collisions,
+  unknown rebind/remove ids, and illegal factory results. They are already known and
   cheap to check.
 - **Invalid arguments and unsupported signatures** are rejected regardless of
   assertion settings. `Injector` throws an `InvalidArgumentException` before
   resolving dependencies when argument names, positions or types are invalid,
   or when the signature declares a by-reference parameter. `Container::get()`
   throws a `DefinitionException` for unknown configured parameter names before
-  evaluating configured parameter closures. A service factory that returns the
-  class name has already run at that point. Type mismatches and by-reference
-  parameters are checked after the configured parameter closures run and reach
+  evaluating configured closures. A service factory has already run when its result is validated. Type mismatches and by-reference
+  parameters are checked after the configured closures run and reach
   the caller as a `ContainerException` wrapping the `InvalidArgumentException`.
 - **Checks that may autoload or reflect code the runtime might never use** (class
   existence, binding compatibility) use PHP `assert()`. They give feedback during
@@ -438,8 +441,8 @@ All library exceptions implement `Psr\Container\ContainerExceptionInterface`.
 `ReferenceNotFoundException` additionally implements `NotFoundExceptionInterface`
 (which itself extends `ContainerExceptionInterface`).
 
-- **`DefinitionException`**: Invalid configuration or composition (locking, duplicate
-  ids, merge collisions, rebind preconditions, illegal factory results). Extends
+- **`DefinitionException`**: Invalid configuration or composition (duplicate
+  ids, merge collisions, invalid rebind/remove operations, illegal factory results). Extends
   `LogicException` and implements `ContainerExceptionInterface`, since it can surface
   from `Container::get()`.
 - **`ContainerException`**: General container error.

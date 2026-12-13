@@ -25,19 +25,19 @@ it runs on.
 
 ## Resolution is synchronous
 
-Factories, constructors, parameter closures and configuration callbacks must
+Factories, constructors, configured closures and configuration callbacks must
 never suspend (no `Fiber::suspend()`, no `await`, no cooperative yielding).
 
 Valid composition:
 
 ```php
-$definitions->set(DbClient::class, fn () => new DbClient($config));
+$definitions->factory(DbClient::class, fn () => new DbClient($config));
 ```
 
 Invalid composition:
 
 ```php
-$definitions->set(DbClient::class, function () {
+$definitions->factory(DbClient::class, function () {
     $connection = await(connectAsync());
 
     return new DbClient($connection);
@@ -191,12 +191,12 @@ potentially blocking initialization:
 
 ```php
 // Preferred: build the object, connect later through the service API
-$definitions->set(Mailer::class, fn () => new Mailer($config));
+$definitions->factory(Mailer::class, fn () => new Mailer($config));
 ```
 
 ```php
 // Avoid when it hides network I/O on the first request:
-$definitions->set(PDO::class, fn () => new PDO($dsn));
+$definitions->factory(PDO::class, fn () => new PDO($dsn));
 ```
 
 Expensive or blocking setup should happen explicitly during application boot,

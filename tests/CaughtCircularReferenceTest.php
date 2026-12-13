@@ -29,7 +29,7 @@ class CaughtCircularReferenceTest extends TestCase
         $rejections = 0;
         $cause = new LogicException('configuration failed after catching the cycle');
         $definitions = Definitions::create()
-            ->set(ReentrantService::class, function () use (&$instances): ReentrantService {
+            ->factory(ReentrantService::class, function () use (&$instances): ReentrantService {
                 if (count($instances) >= 2) {
                     throw new LogicException('Unexpected recursive construction');
                 }
@@ -121,20 +121,21 @@ class CaughtCircularReferenceTest extends TestCase
                 }
             }
         };
-        $definitions = Definitions::create()
-            ->set(ReentrantService::class, function (ContainerInterface $c) use (&$builds, $stage, $probe): string {
+        $definitions = Definitions::create();
+        if ($stage === 'factory') {
+            $definitions->factory(ReentrantService::class, function (ContainerInterface $c) use (
+                &$builds,
+                $probe,
+            ): ReentrantService {
                 if (++$builds > 1) {
                     throw new LogicException('Recursive resolution ran the factory twice');
                 }
-                if ($stage === 'factory') {
-                    $probe($c);
-                }
-                return ReentrantService::class;
-            })
-            ->parameter(ReentrantService::class, 'value', function (ContainerInterface $c) use (
-                $stage,
-                $probe,
-            ): string {
+                $probe($c);
+                return new ReentrantService('configured');
+            });
+        }
+        $definitions
+            ->parameters(ReentrantService::class, value: function (ContainerInterface $c) use ($stage, $probe): string {
                 if ($stage === 'parameter') {
                     $probe($c);
                 }
@@ -162,7 +163,7 @@ class CaughtCircularReferenceTest extends TestCase
         $this->assertSame($instance, $container->get($lookup));
         $this->assertSame(2, $rejections);
         $this->assertSame(1, $probes);
-        $this->assertSame(1, $builds);
+        $this->assertSame($stage === 'factory' ? 1 : 0, $builds);
         $this->assertSame(1, $configurations);
     }
 }

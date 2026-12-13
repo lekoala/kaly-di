@@ -100,14 +100,14 @@ class ResolutionStateTest extends TestCase
         array &$attempts,
     ): Definitions {
         return Definitions::create()
-            ->set('shared', function () use (&$builds): stdClass {
+            ->factory('shared', function () use (&$builds): stdClass {
                 $builds['shared']++;
                 return new stdClass();
             })
             ->callback('shared', function () use (&$configurations): void {
                 $configurations['shared']++;
             })
-            ->set('a', function (ContainerInterface $c) use (&$builds): RecoveryBranch {
+            ->factory('a', function (ContainerInterface $c) use (&$builds): RecoveryBranch {
                 $builds['a']++;
                 return new RecoveryBranch($c->get('shared'));
             })
@@ -115,7 +115,7 @@ class ResolutionStateTest extends TestCase
                 $configurations['a']++;
                 $branch->ready = true;
             })
-            ->set('b', function (ContainerInterface $c) use (&$builds, $stage, $cause): RecoveryBranch {
+            ->factory('b', function (ContainerInterface $c) use (&$builds, $stage, $cause): RecoveryBranch {
                 $builds['b']++;
                 $dependency = $c->get('shared');
                 if ($stage === 'factory' && $builds['b'] === 1) {
@@ -131,8 +131,11 @@ class ResolutionStateTest extends TestCase
                 }
                 $branch->ready = true;
             })
-            ->parameter(RecoveryRoot::class, 'a', fn(ContainerInterface $c): object => $c->get('a'))
-            ->parameter(RecoveryRoot::class, 'b', fn(ContainerInterface $c): object => $c->get('b'))
+            ->parameters(
+                RecoveryRoot::class,
+                a: fn(ContainerInterface $c): object => $c->get('a'),
+                b: fn(ContainerInterface $c): object => $c->get('b'),
+            )
             ->callback(RecoveryRoot::class, function () use (&$configurations): void {
                 $configurations['root']++;
             })

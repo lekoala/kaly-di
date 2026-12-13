@@ -211,19 +211,18 @@ $result = $injector->invoke($concat, ...['value1', 'value2']);
 
 ## Parameter Names Owned by the Injector
 
-`invoke()` and `make()` declare their first parameter (`$callable` / `$class`) and
-a variadic `$arguments`. A named argument matching the method's own first
-parameter (`callable:` for `invoke()`, `class:` for `make()`) is consumed by the
-injector signature before argument resolution, which PHP rejects as a double
-assignment:
+`invoke()` and `make()` declare their technical first parameters as `$__callable`
+and `$__class`, followed by variadic arguments. This keeps ordinary application
+names such as `class:` and `callable:` available:
 
 ```php
-// Both fail before the injector sees the argument:
-$injector->make(HasClassParameter::class, class: 'value');
-$injector->invoke($fn, callable: 'value');
+$injector->make(Element::class, class: 'active');
+$injector->invoke($fn, callable: $handler);
 ```
 
-Pass that target parameter positionally when needed:
+A target parameter literally named `$__class` or `$__callable` still collides
+with the injector signature itself. Pass that exceptional parameter
+positionally:
 
 ```php
 $injector->make(HasClassParameter::class, 'value');
@@ -232,6 +231,10 @@ $injector->invoke($fn, 'value');
 
 Other names, including a target `$arguments` parameter, can still be passed by
 name.
+
+The Injector never performs container closure evaluation: that behavior belongs
+only to constructor parameters configured in `Definitions`. An explicit closure
+passed to `make()`/`invoke()` is the argument value itself.
 
 ## By-Reference Parameters Are Rejected
 

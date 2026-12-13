@@ -20,7 +20,7 @@
             "Psr\\Container\\ContainerInterface"
         ],
         "methods": {
-            "__construct": "public function __construct(Kaly\\Di\\Definitions|array|null $definitions = null) // @param Definitions|array<string,class-string|object>|null $definitions",
+            "__construct": "public function __construct(?Kaly\\Di\\Definitions $definitions = null)",
             "get": "public function get(string $id): object // @template T of object; @param string|class-string<T> $id; @return ($id is class-string<T> ? T : object)",
             "has": "public function has(string $id): bool"
         }
@@ -55,26 +55,28 @@
             "final"
         ],
         "methods": {
-            "__construct": "public function __construct(array $definitions = []) // @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions",
+            "__construct": "public function __construct()",
             "alias": "public function alias(string $alias, string $target): Kaly\\Di\\Definitions",
-            "bind": "public function bind(string $abstract, string $concrete, array $parameters = []): Kaly\\Di\\Definitions // @param class-string $abstract; @param class-string $concrete; @param array<string,mixed> $parameters",
+            "aliasFor": "public function aliasFor(string $id): ?string",
+            "bind": "public function bind(string $abstract, string $concrete, array $parameters = []): Kaly\\Di\\Definitions // @param class-string $concrete; @param array<string,mixed> $parameters",
             "bindConvention": "public function bindConvention(string $from, string $to): Kaly\\Di\\Definitions",
             "callback": "public function callback(string $id, Closure $fn, ?string $name = null): Kaly\\Di\\Definitions",
             "callbacksFor": "public function callbacksFor(string $id): array // @return array<string|int,Closure>",
-            "create": "public static function create(array $definitions = []): Kaly\\Di\\Definitions // @param array<string,class-string|object|(Closure(Container): (class-string|object))> $definitions",
+            "create": "public static function create(): Kaly\\Di\\Definitions",
             "createContainer": "public function createContainer(): Kaly\\Di\\Container",
-            "get": "public function get(string $id): object|string|null // @return class-string|object|null",
-            "getAliases": "public function getAliases(): array // @return array<string,string>",
+            "defaults": "public function defaults(string $__id, mixed ...$params): Kaly\\Di\\Definitions",
+            "definitionFor": "public function definitionFor(string $id): object|string|null // @return class-string|object|null",
+            "factory": "public function factory(string $id, Closure $factory): Kaly\\Di\\Definitions",
             "has": "public function has(string $id): bool",
-            "isLocked": "public function isLocked(): bool",
-            "lock": "public function lock(): Kaly\\Di\\Definitions",
+            "instance": "public function instance(string $id, object $instance): Kaly\\Di\\Definitions",
             "merge": "public function merge(Kaly\\Di\\Definitions $definitions): Kaly\\Di\\Definitions",
             "parameter": "public function parameter(string $id, string $name, mixed $value): Kaly\\Di\\Definitions",
-            "parameters": "public function parameters(string $id, mixed ...$params): Kaly\\Di\\Definitions",
+            "parameters": "public function parameters(string $__id, mixed ...$params): Kaly\\Di\\Definitions",
             "parametersFor": "public function parametersFor(string $id): array // @return array<string,mixed>",
             "parametersFromEnv": "public function parametersFromEnv(string $class, string $prefix, ?array $env = null): Kaly\\Di\\Definitions // @param class-string $class; @param array<string, string|null>|null $env",
-            "rebind": "public function rebind(string $id, object|string $value, object|string|null $expected = null, bool $resetConfiguration = false): Kaly\\Di\\Definitions // @param class-string|object|(Closure(Container): (class-string|object)) $value; @param class-string|object|null $expected",
-            "set": "public function set(string $id, object|string $value): Kaly\\Di\\Definitions // @param class-string|object|(Closure(Container): (class-string|object)) $value"
+            "rebind": "public function rebind(string $id, object|string $implementation): Kaly\\Di\\Definitions // @param class-string|object $implementation",
+            "remove": "public function remove(string $id): Kaly\\Di\\Definitions",
+            "serviceIds": "public function serviceIds(): array // @return list<string>"
         }
     },
     "Kaly\\Di\\EnvParameters": {
@@ -93,8 +95,21 @@
         ],
         "methods": {
             "__construct": "public function __construct(Psr\\Container\\ContainerInterface $container)",
-            "invoke": "public function invoke(callable $callable, ...$arguments)",
-            "make": "public function make(string $class, ...$arguments) // @template T of object; @param class-string<T> $class; @return T"
+            "invoke": "public function invoke(callable $__callable, mixed ...$arguments): mixed",
+            "make": "public function make(string $__class, mixed ...$arguments): object // @template T of object; @param class-string<T> $__class; @return T"
+        }
+    },
+    "Kaly\\Di\\Literal": {
+        "kind": "class",
+        "modifiers": [
+            "final",
+            "readonly"
+        ],
+        "properties": {
+            "value": "public readonly mixed $value"
+        },
+        "methods": {
+            "__construct": "public function __construct(mixed $value)"
         }
     },
     "Kaly\\Di\\ReferenceNotFoundException": {
@@ -119,8 +134,9 @@
             "getClassName": "public static function getClassName(object|string $class): string",
             "getClassNamespace": "public static function getClassNamespace(object|string $class): string // @param class-string|object $class",
             "getParameterClass": "public static function getParameterClass(ReflectionParameter $param): ?ReflectionClass // @return ReflectionClass<object>|null",
+            "getParameterClassName": "public static function getParameterClassName(ReflectionParameter $param): ?string // @return class-string|null",
+            "getParameterClassNames": "public static function getParameterClassNames(ReflectionParameter $param): array // @return list<class-string>",
             "getParameterScalarType": "public static function getParameterScalarType(ReflectionParameter $param): ?ReflectionNamedType",
-            "getParameterTypeName": "public static function getParameterTypeName(ReflectionParameter $param): ?string // @return class-string|null",
             "getParameterTypes": "public static function getParameterTypes(ReflectionParameter $param): array // @return list<ReflectionNamedType|ReflectionIntersectionType>",
             "getShortClassName": "public static function getShortClassName(object|string $class): string",
             "tryClass": "public static function tryClass(string $class): ?ReflectionClass // @return ReflectionClass<object>|null"

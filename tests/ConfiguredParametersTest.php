@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Kaly\Tests;
 
+use Closure;
 use InvalidArgumentException;
 use Kaly\Di\ContainerException;
 use Kaly\Di\DefinitionException;
 use Kaly\Di\Definitions;
+use Kaly\Di\Literal;
 use Kaly\Di\UnresolvableParameterException;
 use Kaly\Tests\Mocks\TestNestedLeaf;
 use Kaly\Tests\Mocks\TestNestedMiddle;
 use Kaly\Tests\Mocks\TestNestedRoot;
+use Kaly\Tests\Mocks\TestObject2;
 use Kaly\Tests\Mocks\TestObject5;
 use Kaly\Tests\Mocks\TestQueueJob;
 use Kaly\Tests\Mocks\TestQueueWorker;
@@ -20,15 +23,60 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
+class TestClosureParameterConsumer
+{
+    public function __construct(
+        public Closure $handler,
+    ) {}
+}
+
+class TestLiteralWrapperConsumer
+{
+    public function __construct(
+        public mixed $value,
+    ) {}
+}
+
 class ConfiguredParametersTest extends TestCase
 {
+    public function testALiteralConfiguredClosureIsPassedAsAValue(): void
+    {
+        $closure = static fn(): string => 'called later';
+        $container = Definitions::create()
+            ->parameter(TestClosureParameterConsumer::class, 'handler', new Literal($closure))
+            ->createContainer();
+
+        $this->assertSame($closure, $container->get(TestClosureParameterConsumer::class)->handler);
+    }
+
+    public function testLiteralIsUnwrappedOnlyOnce(): void
+    {
+        $inner = new Literal('wrapped value');
+        $container = Definitions::create()
+            ->parameter(TestLiteralWrapperConsumer::class, 'value', new Literal($inner))
+            ->createContainer();
+
+        $this->assertSame($inner, $container->get(TestLiteralWrapperConsumer::class)->value);
+    }
+
+    public function testClosureEvaluationAppliesToBindingParametersAndDefaults(): void
+    {
+        $container = Definitions::create()
+            ->defaults(TestObject2::class, v: static fn(): string => 'from defaults')
+            ->bind('bound-object', TestObject2::class, ['v' => static fn(): string => 'from binding'])
+            ->createContainer();
+
+        $this->assertSame('from defaults', $container->get(TestObject2::class)->v);
+        $this->assertSame('from binding', $container->get('bound-object')->v);
+    }
+
     public function testConfiguredParametersAfterAClosureAreResolved(): void
     {
         $container = Definitions::create()
-            ->parameter(TestObject5::class, 'v', fn(): string => 'from closure')
+            ->parameters(TestObject5::class, v: fn(): string => 'from closure')
             ->parameter(TestObject5::class, 'v2', 'after closure')
             ->parameter(TestObject5::class, 'arr', ['configured'])
-            ->parameter(TestObject5::class, 'v3', fn(): string => 'last closure')
+            ->parameters(TestObject5::class, v3: fn(): string => 'last closure')
             ->createContainer();
 
         $instance = $container->get(TestObject5::class);
@@ -44,7 +92,7 @@ class ConfiguredParametersTest extends TestCase
     {
         $failure = null;
         $container = Definitions::create()
-            ->parameter(TestNestedRoot::class, 'middle', function (ContainerInterface $c) use (&$failure): object {
+            ->parameters(TestNestedRoot::class, middle: function (ContainerInterface $c) use (&$failure): object {
                 try {
                     return $c->get(TestNestedMiddle::class);
                 } catch (UnresolvableParameterException $e) {
@@ -99,24 +147,22 @@ class ConfiguredParametersTest extends TestCase
         $this->assertSame('priority', $definitions->createContainer()->get(TestQueueJob::class)->queue);
     }
 
-    public function testSetKeepsTheConcreteClassConfiguration(): void
+    public function testCustomBindingKeepsTheConcreteClassConfiguration(): void
     {
-        $definitions = Definitions::create()->parameter(TestQueueWorker::class, 'queue', 'priority')->set(
-            'worker',
-            '\\' . TestQueueWorker::class,
-        );
+        $definitions = Definitions::create()
+            ->parameter(TestQueueWorker::class, 'queue', 'priority')
+            ->bind('worker', '\\' . TestQueueWorker::class);
 
         $this->assertSame('priority', $definitions->createContainer()->get('worker')->queue);
     }
 
-    public function testFactoryReturningAClassKeepsTheConcreteClassConfiguration(): void
+    public function testFactoryReturningAClassStringIsRejected(): void
     {
-        $definitions = Definitions::create()->parameter(TestQueueWorker::class, 'queue', 'priority')->set(
-            'worker',
-            static fn(): string => '\\' . TestQueueWorker::class,
-        );
+        $definitions = Definitions::create()->factory('worker', static fn(): string => '\\' . TestQueueWorker::class);
 
-        $this->assertSame('priority', $definitions->createContainer()->get('worker')->queue);
+        $this->expectException(DefinitionException::class);
+        $this->expectExceptionMessage('must return an object');
+        $definitions->createContainer()->get('worker');
     }
 
     /**
@@ -137,15 +183,13 @@ class ConfiguredParametersTest extends TestCase
         $this->assertSame('priority', $definitions->createContainer()->get(TestQueueJob::class)->queue);
     }
 
-    public function testSetKeepsTheConfigurationOfAnAliasedTarget(): void
+    public function testCustomBindingKeepsTheConfigurationOfAnAliasedTarget(): void
     {
         class_alias(TestQueueWorker::class, 'TestQueueWorkerSet');
 
-        $definitions = Definitions::create()->set('worker', 'TestQueueWorkerSet')->parameter(
-            'TestQueueWorkerSet',
-            'queue',
-            'priority',
-        );
+        $definitions = Definitions::create()
+            ->bind('worker', 'TestQueueWorkerSet')
+            ->parameter('TestQueueWorkerSet', 'queue', 'priority');
 
         $this->assertSame('priority', $definitions->createContainer()->get('worker')->queue);
     }
@@ -231,13 +275,11 @@ class ConfiguredParametersTest extends TestCase
         $container->get(TestQueueJob::class);
     }
 
-    public function testUnknownBindingParametersAreRejectedBeforeClosuresRun(): void
+    public function testUnknownBindingParametersAreRejectedBeforeConfiguredClosuresRun(): void
     {
         $container = Definitions::create()
-            ->bind(TestQueueJob::class, TestQueueWorker::class, [
-                'queue' => fn() => $this->fail('The parameter closure must not run'),
-                'queeu' => 'invalid',
-            ])
+            ->bind(TestQueueJob::class, TestQueueWorker::class, ['queeu' => 'invalid'])
+            ->parameters(TestQueueJob::class, queue: fn() => $this->fail('The configured closure must not run'))
             ->createContainer();
 
         $this->expectException(DefinitionException::class);
@@ -249,14 +291,14 @@ class ConfiguredParametersTest extends TestCase
      * Characterization of the Container path: the signature checks run while
      * the argument list is built, after the configured closures. A
      * by-reference constructor is rejected (like Injector), but its configured
-     * closure has already executed, and the caller receives a
+     * configured closure has already executed, and the caller receives a
      * ContainerException whose previous is the InvalidArgumentException.
      */
-    public function testContainerRejectsAByReferenceConstructorAfterConfiguredClosuresRun(): void
+    public function testContainerRejectsAByReferenceConstructorAfterConfiguredConfiguredClosuresRun(): void
     {
         $ran = false;
         $container = Definitions::create()
-            ->parameter(TestReferenceParameter::class, 'value', function (ContainerInterface $c) use (&$ran): int {
+            ->parameters(TestReferenceParameter::class, value: function (ContainerInterface $c) use (&$ran): int {
                 $ran = true;
                 return 42;
             })
@@ -283,7 +325,7 @@ class ConfiguredParametersTest extends TestCase
     public function testUnknownParametersReportSortedNamesAndTheTarget(string $id): void
     {
         $definitions = Definitions::create()
-            ->set($id, TestObject5::class)
+            ->bind($id, TestObject5::class)
             ->parameter($id, 'v', 'valid')
             ->parameter($id, 'zTypo', 'invalid')
             ->parameter($id, 'aTypo', 'invalid');

@@ -84,7 +84,9 @@ $di
 ```
 
 `remove()` deletes the definition or alias plus the parameters and callbacks
-owned by that exact id.
+owned by that exact id. It throws a `DefinitionException` when the id has no
+definition, alias, parameters or callbacks; an empty `defaults($id)` registers
+nothing, so it does not make a later `remove($id)` valid.
 
 ### Containers snapshot configuration instead of locking it
 

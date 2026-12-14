@@ -142,10 +142,13 @@ which permits forward references in a composition.
 
 Aliases cannot carry their own parameters or callbacks, and alias cycles
 between declared ids are rejected at registration. A cycle that only appears
-after class-name canonicalization (a case variant or `class_alias()`) is
-reported at resolution as a `CircularReferenceException`. If the alias itself
-names a class or an interface, the target object must be compatible with it
-when resolved.
+after class-name canonicalization (a case variant or `class_alias()`) cannot
+be detected from the raw map: with assertions enabled, a non-canonical
+namespaced alias id or target is rejected at registration with an
+`AssertionError`; when stored (assertions disabled, or a short global or
+`class_alias()` spelling), resolution reports it as a
+`CircularReferenceException`. If the alias itself names a class or an
+interface, the target object must be compatible with it when resolved.
 
 > A factory that returns another entry still works, but it is **not** an alias:
 > the returned object is configured again for the factory id, so its callbacks

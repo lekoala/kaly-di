@@ -140,9 +140,15 @@ matched by a convention, or a concrete autowirable class. It can also be
 registered later: target availability is validated when the alias is resolved,
 which permits forward references in a composition.
 
-Aliases cannot carry their own parameters or callbacks, and alias cycles are
-rejected. If the alias itself names a class or an interface, the target object
-must be compatible with it when resolved.
+Aliases cannot carry their own parameters or callbacks, and alias cycles
+between declared ids are rejected at registration. A cycle that only appears
+after class-name canonicalization (a case variant or `class_alias()`) cannot
+be detected from the raw map: with assertions enabled, a non-canonical
+namespaced alias id or target is rejected at registration with an
+`AssertionError`; when stored (assertions disabled, or a short global or
+`class_alias()` spelling), resolution reports it as a
+`CircularReferenceException`. If the alias itself names a class or an
+interface, the target object must be compatible with it when resolved.
 
 > A factory that returns another entry still works, but it is **not** an alias:
 > the returned object is configured again for the factory id, so its callbacks
@@ -397,7 +403,9 @@ Unnamed callbacks use a stable internal key so merging never renumbers them.
 
 `Definitions` readers inspect configuration; they never resolve services. In
 particular, `definitionFor('alias')` returns null because an alias is not a
-service definition.
+service definition. A factory closure and a closure registered as a service
+with `instance()` are both returned by `definitionFor()` as a `Closure`; the
+reader does not distinguish the two.
 
 ```php
 $definitions->has(Mailer::class);              // explicit definition or alias
@@ -541,7 +549,7 @@ check, and require no autoloading or reflection:
 
 - defining the same id twice,
 - configuring an alias directly,
-- an alias cycle,
+- an alias cycle between declared ids,
 - a `merge()` collision,
 - rebinding or removing an unknown id,
 - a factory returning a non-object once it has been executed.

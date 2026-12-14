@@ -249,7 +249,9 @@ final class Definitions
      * The explicit definition registered for an id, or null.
      *
      * A factory is returned as its original closure; the internal wrapper only
-     * exists to distinguish factories from closure instances.
+     * exists to distinguish factories from closure instances. This reader does
+     * not expose that distinction: a factory closure and a closure registered
+     * with instance() both come back as a Closure.
      *
      * @return class-string|object|null
      */
@@ -344,6 +346,7 @@ final class Definitions
      */
     public function bind(string $abstract, string $concrete, array $parameters = []): self
     {
+        $parameters = self::namedParameters($parameters);
         $abstract = self::writableId($abstract);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $abstract);
         assert(class_exists($concrete), "Class `{$concrete}` does not exist");
@@ -353,7 +356,7 @@ final class Definitions
         );
         $this->values[$abstract] = $concrete;
         foreach ($parameters as $name => $value) {
-            $this->parameter($abstract, (string) $name, $value);
+            $this->parameter($abstract, $name, $value);
         }
         return $this;
     }
@@ -553,9 +556,13 @@ final class Definitions
      */
     public function defaults(string $__id, mixed ...$params): self
     {
+        $params = self::namedParameters($params);
+        if ($params === []) {
+            return $this;
+        }
         $id = self::writableId($__id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
-        $this->parameters[$id] = ($this->parameters[$id] ?? []) + self::namedParameters($params);
+        $this->parameters[$id] = ($this->parameters[$id] ?? []) + $params;
         return $this;
     }
 

@@ -30,8 +30,8 @@ verify a contract.
   `bind()`, `instance()`, `factory()`, `alias()`, `bindConvention()`,
   `parameter()`, `parameters()`, `defaults()`, `parametersFromEnv()`,
   `callback()`, `rebind()`, `remove()`, `merge()`, `createContainer()`; and the
-  read API — `has()`, `definitionFor()`, `aliasFor()`, `parametersFor()`,
-  `callbacksFor()`.
+  read API — `has()`, `serviceIds()`, `definitionFor()`, `aliasFor()`,
+  `parametersFor()`, `callbacksFor()`.
 - `Literal` (final readonly): the constructor and its public `value` property.
 - `EnvParameters` (final): `map()`.
 - `Reflection` (`@api`): `tryClass()`, `getParameterTypes()`,

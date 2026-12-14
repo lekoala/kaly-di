@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.7.1]
+
+### Fixed
+
+- `Definitions::bind()` now validates its constructor-argument array as named
+  arguments before mutating anything, matching `parameters()` and `defaults()`:
+  positional entries throw a `DefinitionException` instead of being stored
+  under a numeric key.
+- `Definitions::defaults()` without arguments is now a no-op instead of
+  registering an empty parameter entry, which could block a later `alias()`
+  for the same id.
+
+### Documentation
+
+- Document that `Definitions::definitionFor()` does not distinguish a factory
+  closure from a closure registered with `instance()`.
+- Clarify that alias cycles between declared ids are rejected at registration,
+  while canonical-only cycles fail at resolution with
+  `CircularReferenceException`.
+- Add `Definitions::serviceIds()` to the promised API in the versioning guide
+  and label the upgrade section for 0.7.0.
+
 ## [0.7.0]
 
 ### Breaking

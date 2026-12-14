@@ -1,6 +1,6 @@
 # Upgrade guide
 
-## Unreleased pre-1.0 consolidation
+## 0.7.0
 
 This release removes several ambiguous forms before the public API is frozen.
 

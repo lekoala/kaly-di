@@ -136,6 +136,7 @@ Detailed guides are available in the `docs/` directory:
 - [**Async**](./docs/async.md): synchronous resolution, shared services and long-lived processes.
 - [**Architecture**](./docs/architecture.md): design decisions and the PSR-11 boundary.
 - [**Versioning**](./docs/versioning.md): the promised API, `@internal` plumbing and support policy.
+- [**Kaly Mago**](https://github.com/lekoala/kaly-mago): optional Mago analysis for explicit literal `bind()` declarations.
 
 Recipes for common application needs:
 

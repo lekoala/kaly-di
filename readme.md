@@ -233,6 +233,9 @@ instance when a factory returns a non-object.
 
 ## Examples and Testing
 
+Prefer meaningful intermediate variables and explicit alternatives over shorter code
+that hides intent. Treat lint metrics as prompts for review, not targets for decomposition.
+
 Check the [unit tests](./tests) for comprehensive usage examples covering all features.
 
 Run mutation testing with [Infection](https://infection.github.io/guide/) to check

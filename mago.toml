@@ -27,6 +27,8 @@ assertion-style = { style = "this" }
 strict-assertions = { enabled = false }
 single-class-per-file = { enabled = false }
 excessive-parameter-list = { enabled = false }
+# A meaningful name can make a returned result easier to understand.
+inline-variable-return = { enabled = false }
 # Parameters consolidates partition/validation/normalize/resolve (one cohesive
 # responsibility); Container orchestrates caching, availability, aliases and
 # PSR-11 exception normalization in get(). Thresholds are raised so the linter

@@ -164,7 +164,7 @@ In short: `bind()` **chooses an implementation**, `alias()` **shares an identity
 | Identity                               | Distinct instance                                | Same instance                           |
 | Definition (factory) set on `Concrete` | Ignored                                          | Used                                    |
 | Parameters                             | Those of `Concrete`, overridable for `Interface` | Those of the target only                |
-| Callbacks                              | Run for the `Interface` entry                    | Those of the target, run once           |
+| [Callbacks](#registering-callbacks)    | Follow the object's class hierarchy, including `Interface` | Those of the target, run once |
 
 Both are useful. `bind()` lets two interfaces share an implementation class
 with independent instances and configurations; `alias()` expresses that they
@@ -287,10 +287,23 @@ $definitions
 // host stays 'localhost'; port and timeout are added.
 ```
 
-This is an immediate copy into the normal parameter configuration. There is no
-separate defaults layer at resolution time.
+Missing keys are checked only on the given id. The added values become ordinary
+parameters, not a separate fallback layer. For example:
+
+```php
+$definitions
+    ->parameters(SmtpMailer::class, host: 'smtp.example.com')
+    ->bind(MailerInterface::class, SmtpMailer::class)
+    ->defaults(MailerInterface::class, host: 'localhost');
+
+// get(MailerInterface::class) uses 'localhost'; get(SmtpMailer::class) uses 'smtp.example.com'.
+```
 
 ### Parameter lookup
+
+Configured parameters apply only when the container constructs the class, not
+when it uses a factory or a provided instance. [`Injector::make()`](./injector.md)
+ignores this configuration for the class it builds; pass explicit arguments instead.
 
 When an id is bound to a class, parameters can be declared for either the id or
 the concrete class. The id takes precedence. Pass the named values directly to
@@ -301,12 +314,6 @@ A configured value always wins, `null` included. This is how to keep an optional
 dependency such as `?Logger $logger = null` empty: without configuration it is
 autowired when possible (see
 [Nullable and optional dependencies](./architecture.md#nullable-and-optional-dependencies)).
-
-Every configured parameter name must match a constructor parameter of the class
-being built. A name that does not exist is a configuration error: it throws a
-`DefinitionException` at resolution time, before any configured closure runs,
-instead of being silently ignored. The message lists the unknown names and the
-available ones.
 
 ### Configured closures are lazy; literal closures are explicit
 
@@ -329,6 +336,12 @@ $definitions->parameters(
 
 This evaluation applies consistently to `parameter()`, `parameters()`,
 `defaults()` and parameter arrays passed to `bind()`.
+
+At resolution, unknown parameter names cause a `DefinitionException` before
+any configured closure runs. The message lists unknown and available names.
+The container validates the constructor signature and argument types after
+evaluating the closures. Failed services are not cached, and side effects are
+not rolled back.
 
 When the constructor must receive the closure itself, wrap it in `Literal`:
 
@@ -477,18 +490,19 @@ $definitions
     ->factory(HttpClientInterface::class, fn () => new FakeHttpClient());
 ```
 
-`remove()` deletes a service definition or alias together with the parameters
-and callbacks owned by that exact id. Removing an unknown id is an error.
-Because removal is explicit, it is also the right primitive when the replacement
-must not inherit the old id configuration.
+`remove()` deletes the definition, alias, parameters and callbacks owned by
+that exact id, even if it has only parameters or callbacks. Removing an unknown
+id is an error. Aliases pointing to that id are not removed; they still resolve
+if the target is available. An autowirable class can still be built after its
+explicit definition is removed.
 
 Rebinding an id that does not exist is an error, not a new definition: use
 `bind()`, `instance()` or `factory()` for that.
 
-> `rebind()` changes the service for the whole container. It is intended for an
-> alternate composition, such as a test or a separate runtime. For one consumer
-> that needs a different dependency **inside the same container**, configure
-> that consumer explicitly instead:
+> Use `rebind()` to replace the service for all consumers in a new container,
+> such as for a test or a separate runtime. To give just one consumer a
+> different dependency **inside the same container**, configure that consumer
+> explicitly instead:
 >
 > ```php
 > $definitions->parameters(
@@ -501,7 +515,8 @@ Rebinding an id that does not exist is an error, not a new definition: use
 
 A `Definitions` object remains mutable after a container is created. Each
 container owns a snapshot of the configuration as it existed at construction
-time:
+time. Changes to the definitions, including `rebind()` and `remove()`, affect
+only containers created later, even if the service has not yet been resolved:
 
 ```php
 $production = $definitions->createContainer();
@@ -560,11 +575,10 @@ $definitions->bind(FooInterface::class, OtherFoo::class);
 // DefinitionException: Service `FooInterface` is already defined.
 ```
 
-**Checks that may autoload or reflect code the runtime might never use** (class
-existence, binding compatibility, argument types) use PHP `assert()`. They give
-immediate feedback in development (`zend.assertions = 1`) and are disabled in
-production (`zend.assertions = -1`), so production never visits services it does
-not use.
+**Development checks** such as class existence and binding compatibility at
+registration use PHP `assert()`. They give immediate feedback in development
+(`zend.assertions = 1`) and are disabled in production (`zend.assertions = -1`).
+Argument types are validated at resolution in both modes.
 
 `DefinitionException` extends `LogicException` and also implements the PSR-11
 `ContainerExceptionInterface`, because it can surface from `Container::get()` —
@@ -618,9 +632,11 @@ constructor or callable parameter typed exactly `Psr\Container\ContainerInterfac
 but that is a resolution capability, not an entry — see the
 [architecture notes](./architecture.md).
 
-Note that `parameter()` and `callback()` do not create a definition: `has()`
-only reports entries registered with `bind()`, `instance()`, `factory()` or
-`alias()`.
+`Definitions::has()` reports explicit service definitions and aliases;
+`parameter()` and `callback()` do not create a definition.
+[`Container::has()`](./architecture.md#has-reports-known-or-instantiable-entries)
+reports runtime availability, including conventions and autowirable classes,
+and follows an alias to its target. It does not guarantee that `get()` succeeds.
 
 ## Shared vs Fresh
 

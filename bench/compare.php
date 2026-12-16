@@ -77,12 +77,18 @@ try {
 
     $envKeys = [
         'php_version',
+        'php_sapi',
         'os_family',
         'machine',
         'ini.zend.assertions',
+        'ini.assert.exception',
         'ini.opcache.enable',
         'ini.opcache.enable_cli',
         'ini.opcache.jit',
+        'ini.opcache.jit_buffer_size',
+        'ini.memory_limit',
+        'profiling_extensions',
+        'gc_disabled',
         'kaly_src',
     ];
     $envValue = static function (array $meta, string $key): string {
@@ -99,9 +105,11 @@ try {
     echo "== Benchmark comparison ==\n";
     echo 'Baseline metadata : revision=' . ($baselineMeta['source_revision'] ?? 'n/a')
         . ' tree=' . substr((string) ($baselineMeta['source_tree_sha256'] ?? 'n/a'), 0, 16)
+        . ' executed=' . substr((string) ($baselineMeta['executed_src_tree_sha256'] ?? 'n/a'), 0, 16)
         . ' library=' . ($baselineMeta['library_version'] ?? 'n/a') . "\n";
     echo 'Candidate metadata: revision=' . ($candidateMeta['source_revision'] ?? 'n/a')
         . ' tree=' . substr((string) ($candidateMeta['source_tree_sha256'] ?? 'n/a'), 0, 16)
+        . ' executed=' . substr((string) ($candidateMeta['executed_src_tree_sha256'] ?? 'n/a'), 0, 16)
         . ' library=' . ($candidateMeta['library_version'] ?? 'n/a') . "\n";
     echo 'Protocol: ' . (string) ($baselineMeta['protocol_version'] ?? 'n/a') . "\n";
     echo 'Source clean: baseline=' . (($baselineMeta['source_dirty'] ?? null) ? 'no' : 'yes')

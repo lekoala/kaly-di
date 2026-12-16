@@ -21,22 +21,22 @@ $sizes = [10, 50, 200, 500];
 
 function bench_run_cold(string $repo, string $assertions, string $opcache, string $family, int $n): array
 {
-    $cmd = sprintf(
-        '%s -d zend.assertions=%s -d opcache.enable_cli=%s %s --family=%s --n=%d',
-        escapeshellarg(PHP_BINARY),
-        escapeshellarg($assertions),
-        escapeshellarg($opcache),
-        escapeshellarg($repo . '/bench/cold-process.php'),
-        escapeshellarg($family),
-        $n,
-    );
-    $output = [];
-    $code = 0;
-    exec($cmd, $output, $code);
-    if ($code !== 0 || $output === []) {
-        throw new RuntimeException("Cold process failed: {$cmd}");
+    $result = bench_capture_process([
+        PHP_BINARY,
+        '-d',
+        'zend.assertions=' . $assertions,
+        '-d',
+        'opcache.enable_cli=' . $opcache,
+        $repo . '/bench/cold-process.php',
+        '--family=' . $family,
+        '--n=' . $n,
+    ]);
+    $output = preg_split('/\R/', trim($result['stdout'])) ?: [];
+    $lastLine = trim((string) end($output));
+    if ($result['exit_code'] !== 0 || $lastLine === '') {
+        throw new RuntimeException('Cold process failed: ' . trim($result['stderr']));
     }
-    return json_decode(end($output), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode($lastLine, true, flags: JSON_THROW_ON_ERROR);
 }
 
 $results = [];

@@ -6,7 +6,6 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/workloads.php';
 require_once __DIR__ . '/benchmark.php';
-require_once __DIR__ . '/verify.php';
 
 $options = getopt('', ['full', 'verify', 'help', 'output::', 'samples::']);
 $full = array_key_exists('full', $options);
@@ -32,8 +31,28 @@ TXT;
 }
 
 if ($verify) {
+    require_once __DIR__ . '/verify.php';
     bench_verify();
     exit(0);
+}
+
+/**
+ * @param list<string> $args
+ * @param array<string, string> $ini
+ * @return list<string>
+ */
+function bench_child_command(string $script, array $args, array $ini = []): array
+{
+    $command = [PHP_BINARY];
+    foreach ($ini as $key => $value) {
+        $command[] = '-d';
+        $command[] = $key . '=' . $value;
+    }
+    $command[] = bench_repo_root() . '/bench/' . $script;
+    foreach ($args as $arg) {
+        $command[] = $arg;
+    }
+    return $command;
 }
 
 /**
@@ -43,23 +62,32 @@ if ($verify) {
  */
 function bench_run_child(string $script, array $args, array $ini = [], array $env = []): void
 {
-    $command = [];
-    foreach ($env as $key => $value) {
-        $command[] = $key . '=' . escapeshellarg($value);
+    $result = bench_capture_process(bench_child_command($script, $args, $ini), $env);
+    if ($result['exit_code'] !== 0) {
+        $details = trim($result['stdout'] . "\n" . $result['stderr']);
+        throw new RuntimeException(
+            "Benchmark child failed ({$result['exit_code']}): {$script}"
+            . ($details !== '' ? "\n{$details}" : ''),
+        );
     }
-    $command[] = escapeshellarg(PHP_BINARY);
-    foreach ($ini as $key => $value) {
-        $command[] = '-d';
-        $command[] = escapeshellarg($key . '=' . $value);
+}
+
+/**
+ * @param list<string> $args
+ * @param array<string, string> $ini
+ * @param array<string, string> $env
+ */
+function bench_capture_child(string $script, array $args, array $ini = [], array $env = []): string
+{
+    $result = bench_capture_process(bench_child_command($script, $args, $ini), $env);
+    if ($result['exit_code'] !== 0) {
+        $details = trim($result['stdout'] . "\n" . $result['stderr']);
+        throw new RuntimeException(
+            "Benchmark child failed ({$result['exit_code']}): {$script}"
+            . ($details !== '' ? "\n{$details}" : ''),
+        );
     }
-    $command[] = escapeshellarg(bench_repo_root() . '/bench/' . $script);
-    foreach ($args as $arg) {
-        $command[] = escapeshellarg($arg);
-    }
-    passthru(implode(' ', $command), $exitCode);
-    if ($exitCode !== 0) {
-        throw new RuntimeException("Benchmark child failed ({$exitCode}): {$script}");
-    }
+    return trim($result['stdout']);
 }
 
 /**
@@ -132,11 +160,7 @@ foreach (['baseline', 'names', 'reflection', 'hierarchy', 'all'] as $family) {
     fwrite(STDERR, "full ablation {$family}\n");
     $env = [];
     if ($family !== 'baseline') {
-        $ablationDir = trim((string) shell_exec(
-            escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(bench_repo_root() . '/bench/create-ablation.php')
-            . ' ' . escapeshellarg($family),
-        ));
-        $env['KALY_SRC'] = $ablationDir;
+        $env['KALY_SRC'] = bench_capture_child('create-ablation.php', [$family]);
     }
     $path = $tmpDir . "/ablation-{$family}.json";
     bench_run_child(

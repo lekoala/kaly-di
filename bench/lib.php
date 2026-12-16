@@ -21,19 +21,19 @@ function bench_git(string $args): ?string
     return trim(implode("\n", $output));
 }
 
-function bench_source_tree_sha256(): ?string
+function bench_tree_sha256(string $directory): ?string
 {
-    $src = bench_repo_root() . '/src';
-    if (!is_dir($src)) {
+    if (!is_dir($directory)) {
         return null;
     }
+    $root = rtrim($directory, '/\\');
     $files = [];
     $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS),
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
     );
     foreach ($iterator as $file) {
         if ($file->isFile()) {
-            $relative = substr($file->getPathname(), strlen(bench_repo_root()) + 1);
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
             $files[$relative] = $file->getPathname();
         }
     }
@@ -45,6 +45,41 @@ function bench_source_tree_sha256(): ?string
         hash_update($context, "\0");
     }
     return hash_final($context);
+}
+
+function bench_source_tree_sha256(): ?string
+{
+    return bench_tree_sha256(bench_repo_root() . '/src');
+}
+
+/**
+ * @param list<string> $command
+ * @param array<string, string> $env
+ * @return array{exit_code: int, stdout: string, stderr: string}
+ */
+function bench_capture_process(array $command, array $env = []): array
+{
+    $environment = $env === [] ? null : array_merge(getenv(), $env);
+    $process = proc_open(
+        $command,
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        bench_repo_root(),
+        $environment,
+    );
+    if (!is_resource($process)) {
+        throw new RuntimeException('Unable to start benchmark child process.');
+    }
+    fclose($pipes[0]);
+    $stdout = (string) stream_get_contents($pipes[1]);
+    $stderr = (string) stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    return [
+        'exit_code' => proc_close($process),
+        'stdout' => $stdout,
+        'stderr' => $stderr,
+    ];
 }
 
 function bench_library_version(): ?string
@@ -68,11 +103,14 @@ function bench_meta(int $samples, array $extra = []): array
         $profilingExtensions[$extension] = extension_loaded($extension);
     }
     $kalySrc = getenv('KALY_SRC');
+    $kalySrc = is_string($kalySrc) && $kalySrc !== '' ? (realpath($kalySrc) ?: $kalySrc) : null;
+    $executedSrc = $kalySrc ?? bench_repo_root() . '/src';
     return $extra + [
         'schema' => BENCH_SCHEMA,
         'protocol_version' => BENCH_PROTOCOL_VERSION,
         'source_revision' => bench_git('rev-parse HEAD'),
-        'source_tree_sha256' => bench_source_tree_sha256(),
+        'source_tree_sha256' => bench_tree_sha256(bench_repo_root() . '/src'),
+        'executed_src_tree_sha256' => bench_tree_sha256($executedSrc),
         'source_dirty' => bench_git('status --porcelain -- src') !== '',
         'library_version' => bench_library_version(),
         'php_version' => PHP_VERSION,
@@ -89,7 +127,7 @@ function bench_meta(int $samples, array $extra = []): array
             'memory_limit' => ini_get('memory_limit'),
         ],
         'profiling_extensions' => $profilingExtensions,
-        'kaly_src' => is_string($kalySrc) && $kalySrc !== '' ? (realpath($kalySrc) ?: $kalySrc) : null,
+        'kaly_src' => $kalySrc,
         'gc_disabled' => !gc_enabled(),
         'samples' => $samples,
         'timestamp' => date('c'),

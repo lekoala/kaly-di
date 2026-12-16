@@ -27,15 +27,17 @@ php bench/compare.php .tmp/before.json .tmp/after.json --filter=lifecycle
 Each result file records:
 
 - `protocol_version` — bump `BENCH_PROTOCOL_VERSION` in `lib.php` when workloads/metrics change;
-- exact source revision, source tree SHA-256 for `src/`, and dirty flag for `src/`;
-- effective PHP/runtime configuration: assertions, OPcache, JIT, relevant extensions, GC state;
+- exact source revision, source tree SHA-256 for `src/`, dirty flag for `src/`, and `executed_src_tree_sha256` for the code actually loaded (`KALY_SRC` overrides included);
+- effective PHP/runtime configuration: assertions, OPcache, JIT, memory limit, relevant extensions, GC state;
 - raw per-sample values for every timing metric (`samples` arrays), not only medians.
 
-`bench/results/baseline-0.7.1.json` is the historical reference captured at source revision
-`032cef6` (tree hash recorded in the file). Historical baselines are documentation; when
-validating an optimization, run the same protocol before and after on the same machine with
-matched runtime configuration. `compare.php` prints absolute and relative deltas only, with
-no pass/fail verdict and no temporal threshold.
+`bench/results/baseline-0.7.1.json` is the historical reference captured on the unmodified
+0.7.1 source tree (exact source revision and source/executed tree hashes are recorded in the
+file). Historical baselines are documentation; when validating an optimization, run the same
+protocol before and after on the same machine with matched runtime configuration.
+`compare.php` prints absolute and relative deltas only, with no pass/fail verdict and no
+temporal threshold, and warns when any recorded runtime field (PHP version, SAPI, OS/arch,
+ini settings, profiling extensions, GC state, `KALY_SRC`) differs.
 
 ## Files
 

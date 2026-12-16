@@ -133,7 +133,38 @@ function bench_verify(): void
         bench_verify_assert($realistic->get($rRoot) === $first, "R{$n} shared root mismatch");
         bench_verify_assert($realistic->has($rns . '\\Clock'), "R{$n} shared Clock must be available");
         bench_verify_assert($realistic->get($rns . '\\Clock') === $realistic->get($rns . '\\Clock'), "R{$n} Clock not shared");
+        $instances = (new ReflectionProperty(Kaly\Di\Container::class, 'instances'))->getValue($realistic);
+        bench_verify_assert(is_array($instances), "R{$n} container instances must be readable");
+        $clockClass = $rns . '\\Clock';
+        $clockInstances = array_values(array_filter(
+            $instances,
+            static fn(object $instance): bool => $instance instanceof $clockClass,
+        ));
+        bench_verify_assert(count($clockInstances) === 1, "R{$n} must cache exactly one Clock instance");
+        bench_verify_assert($clockInstances[0] === $realistic->get($clockClass), "R{$n} Clock identity mismatch");
     }
+
+    $factoryCalls = 0;
+    $verifyDefinitions = Kaly\Di\Definitions::create()
+        ->bind(BenchVerifyDependencyInterface::class, BenchVerifyDependency::class)
+        ->factory('verify.unused', static function () use (&$factoryCalls): object {
+            $factoryCalls++;
+            return new BenchVerifyUnused();
+        });
+    $verifyContainer = new Kaly\Di\Container($verifyDefinitions);
+    $verifyRoot = $verifyContainer->get(BenchVerifyRoot::class);
+    bench_verify_assert($verifyRoot instanceof BenchVerifyRoot, 'verification root type mismatch');
+    bench_verify_assert($verifyRoot->dependency instanceof BenchVerifyDependency, 'dependency was not injected');
+    bench_verify_assert(
+        $verifyRoot->shared === $verifyRoot->dependency->shared,
+        'shared dependency identity was not preserved across injection points',
+    );
+    bench_verify_assert(
+        $verifyRoot->shared === $verifyContainer->get(BenchVerifyShared::class),
+        'shared dependency is not the container cached instance',
+    );
+    bench_verify_assert($verifyContainer->get(BenchVerifyRoot::class) === $verifyRoot, 'verification root is not shared');
+    bench_verify_assert($factoryCalls === 0, 'unused factory must not be executed');
 
     $baseIds = count(Bench\R10\definitions()->serviceIds());
     $unusedIds = count(bench_unused_definitions(500)->serviceIds());
@@ -146,6 +177,27 @@ function bench_verify(): void
 
     echo "OK: benchmark graph/scenario invariants verified for sizes " . implode(', ', $sizes) . "\n";
 }
+
+interface BenchVerifyDependencyInterface {}
+
+final class BenchVerifyShared {}
+
+final class BenchVerifyDependency implements BenchVerifyDependencyInterface
+{
+    public function __construct(
+        public BenchVerifyShared $shared,
+    ) {}
+}
+
+final class BenchVerifyRoot
+{
+    public function __construct(
+        public BenchVerifyDependencyInterface $dependency,
+        public BenchVerifyShared $shared,
+    ) {}
+}
+
+final class BenchVerifyUnused {}
 
 if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     try {

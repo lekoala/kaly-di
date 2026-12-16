@@ -102,15 +102,11 @@ final class Parameters
             }
 
             [$value, $isSolid] = self::resolveSingleParameter($parameter, $container);
-            if (!$isSolid && ArgumentGuard::isOmitted($value)) {
+            if (ArgumentGuard::isOmitted($value)) {
                 $omitted[count($resolved)] = $parameter;
             }
             $resolved[] = $value;
             $solid[] = $isSolid;
-        }
-
-        if ($omitted === []) {
-            return $resolved;
         }
 
         return ArgumentGuard::finalize($resolved, $solid, $omitted);
@@ -304,7 +300,12 @@ final class Parameters
             // candidate map used for unions and DNF types.
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
                 $name = TypeMatcher::className($type, $parameter->getDeclaringClass());
-                if ($container->has($name)) {
+                if ($container instanceof Container) {
+                    $resolved = self::fromContainer($parameter, $name, $container);
+                    if ($resolved !== null) {
+                        return [$resolved, true];
+                    }
+                } elseif ($container->has($name)) {
                     return [self::fromContainer($parameter, $name, $container), true];
                 }
                 // The resolver provides its own container for an exact
@@ -405,25 +406,37 @@ final class Parameters
         ContainerInterface $container,
     ): mixed {
         try {
+            if ($container instanceof Container) {
+                return $container->resolveAvailable($name);
+            }
             return $container->get($name);
         } catch (UnresolvableParameterException $e) {
-            // Preserve the immediate parameter name and the nested path, so the
-            // outer message stays faithful to the resolution chain.
-            throw new UnresolvableParameterException(
-                sprintf(
-                    'Cannot resolve parameter #%d ($%s)%s of type %s.',
-                    $parameter->getPosition(),
-                    $parameter->getName(),
-                    ArgumentGuard::location($parameter),
-                    (string) $parameter->getType(),
-                ),
-                0,
-                $e,
-                $parameter->getName(),
-                null,
-                $e->getResolutionPath(),
-            );
+            throw self::wrapFromContainerFailure($parameter, $e);
         }
+    }
+
+    /**
+     * Preserve the immediate parameter name and the nested path, so the outer
+     * message stays faithful to the resolution chain.
+     */
+    private static function wrapFromContainerFailure(
+        ReflectionParameter $parameter,
+        UnresolvableParameterException $e,
+    ): UnresolvableParameterException {
+        return new UnresolvableParameterException(
+            sprintf(
+                'Cannot resolve parameter #%d ($%s)%s of type %s.',
+                $parameter->getPosition(),
+                $parameter->getName(),
+                ArgumentGuard::location($parameter),
+                (string) $parameter->getType(),
+            ),
+            0,
+            $e,
+            $parameter->getName(),
+            null,
+            $e->getResolutionPath(),
+        );
     }
 
     private static function reflectionTypeToString(?ReflectionType $type): string

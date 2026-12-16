@@ -64,12 +64,12 @@ final class Container implements ContainerInterface
             return $cached;
         }
 
-        // If has($id) returns false, get($id) MUST throw a NotFoundExceptionInterface.
-        // has() is read-only but may autoload or reflect the id: any failure there is
-        // normalized so get() only ever throws PSR-11 exceptions. A direct has()
-        // call is not wrapped and may surface the underlying error as-is.
+        // If no entry exists, get($id) MUST throw a NotFoundExceptionInterface.
+        // locate() is read-only but may autoload or reflect the id: any failure
+        // there is normalized so get() only ever throws PSR-11 exceptions. A
+        // direct has() call is not wrapped and may surface the underlying error.
         try {
-            $exists = $this->has($id);
+            $canonical = $this->locateEntry($id, []);
         } catch (\Throwable $e) {
             throw new ContainerException(
                 "Unable to check `{$id}`, " . DefinitionGuard::exceptionDescription($e),
@@ -77,33 +77,40 @@ final class Container implements ContainerInterface
                 $e,
             );
         }
-        if (!$exists) {
+        if ($canonical === null) {
             throw new ReferenceNotFoundException("`{$id}` is not set");
         }
 
         // One shared entry per id: `\Foo` and `foo` resolve as `Foo`. Only the
         // canonical key is cached, so a worker fed with many spellings cannot
         // grow the cache or duplicate the shared instance.
-        $canonical = $this->canonicalId($id);
-        if ($canonical !== $id) {
-            return $this->get($canonical);
-        }
-
-        return $this->resolve($id);
+        return $this->resolveCanonical($canonical);
     }
 
     /**
-     * The id under which an entry is stored: without a leading backslash, and
-     * for a class without its own definition, the declared class name.
-     * Definitions store class ids as declared, so a defined id is canonical.
+     * Resolve a dependency when the container can provide it, or null when unavailable.
+     *
+     * Availability errors propagate raw like has(); resolution errors follow get().
+     * Used by internal parameter resolution to avoid asking availability twice.
+     *
+     * @internal
      */
-    private function canonicalId(string $id): string
+    public function resolveAvailable(string $id): ?object
     {
-        $id = DefinitionGuard::normalizeId($id);
-        if ($this->definitions->has($id)) {
-            return $id;
+        $cached = $this->instances[$id] ?? null;
+        if ($cached !== null) {
+            return $cached;
         }
-        return ReflectionCache::canonicalName($id) ?? $id;
+        $canonical = $this->locateEntry($id, []);
+        return $canonical === null ? null : $this->resolveCanonical($canonical);
+    }
+
+    /**
+     * Resolve a canonical id that locateEntry() has already reported available.
+     */
+    private function resolveCanonical(string $id): object
+    {
+        return $this->instances[$id] ?? $this->resolve($id);
     }
 
     /**
@@ -198,43 +205,45 @@ final class Container implements ContainerInterface
      */
     public function has(string $id): bool
     {
-        return $this->hasEntry($id, []);
+        return $this->locateEntry($id, []) !== null;
     }
 
     /**
-     * Availability lookup carrying the alias chain already visited.
+     * The canonical id owning the shared instance for $id, or null when no
+     * definition, alias target, convention or autowired class can provide it.
      *
      * A cyclic alias chain reports existing configuration, like a constructor
      * cycle does: get() then fails explicitly in the circular guard instead of
      * pretending that no entry was ever declared.
      *
      * @param array<string,true> $seen
+     * @return string|null
      */
-    private function hasEntry(string $id, array $seen): bool
+    private function locateEntry(string $id, array $seen): ?string
     {
         // A cached instance implies availability. Configuration is snapshotted at
-        // construction, so this fast path can never disagree with the checks
-        // below.
+        // construction, so this fast path can never disagree with the checks below.
         if (array_key_exists($id, $this->instances)) {
-            return true;
+            return $id;
         }
-
         if ($this->definitions->has($id)) {
             $definitionId = DefinitionGuard::normalizeId($id);
+            $canonical = $definitionId;
         } else {
             $class = ReflectionCache::canonicalName($id);
             if ($class === null) {
-                return false;
+                return null;
             }
             if ($this->definitions->has($class)) {
                 $definitionId = $class;
+                $canonical = $class;
             } else {
                 // Conventions only apply to existing interfaces; concrete classes
                 // keep the autowiring path below untouched.
-                if (ConventionRule::matches($this->definitions, $class)) {
-                    return true;
+                if (ConventionRule::matches($this->definitions, $class) || self::isAutowirable($class)) {
+                    return $class;
                 }
-                return self::isAutowirable($class);
+                return null;
             }
         }
 
@@ -244,13 +253,13 @@ final class Container implements ContainerInterface
         // bypass target validation.
         $target = $this->definitions->aliasFor($definitionId);
         if ($target === null) {
-            return true;
+            return $canonical;
         }
         if (array_key_exists($definitionId, $seen)) {
-            return true;
+            return $canonical;
         }
         $seen[$definitionId] = true;
-        return $this->hasEntry($target, $seen);
+        return $this->locateEntry($target, $seen) !== null ? $canonical : null;
     }
 
     /**

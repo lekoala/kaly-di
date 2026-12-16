@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Performance
+
+- Simplify dependency resolution to avoid redundant availability checks,
+  identifier normalization and reflection metadata work.
+- Add a permanent benchmark harness with reference baselines and profiling tooling.
+
 ## [0.7.1]
 
 ### Fixed

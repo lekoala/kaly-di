@@ -68,6 +68,10 @@ final class Parameters
         array $arguments,
         ?ContainerInterface $container = null,
     ): array {
+        if ($parameters === [] && $arguments === []) {
+            return [];
+        }
+
         ArgumentGuard::assertNoReferenceParameters($parameters);
         // Nothing to normalize or validate: skip the whole argument pass.
         if ($arguments === []) {
@@ -98,11 +102,15 @@ final class Parameters
             }
 
             [$value, $isSolid] = self::resolveSingleParameter($parameter, $container);
-            if (ArgumentGuard::isOmitted($value)) {
+            if (!$isSolid && ArgumentGuard::isOmitted($value)) {
                 $omitted[count($resolved)] = $parameter;
             }
             $resolved[] = $value;
             $solid[] = $isSolid;
+        }
+
+        if ($omitted === []) {
+            return $resolved;
         }
 
         return ArgumentGuard::finalize($resolved, $solid, $omitted);
@@ -291,34 +299,49 @@ final class Parameters
         ?ContainerInterface $container,
     ): array {
         if ($container !== null) {
-            $candidates = self::candidates($parameter, $container);
-
-            if (count($candidates) > 1) {
-                throw new UnresolvableParameterException(
-                    sprintf(
-                        'Cannot resolve required parameter #%d ($%s)%s of type %s: ambiguous, multiple candidates available (%s). Provide an explicit argument.',
-                        $parameter->getPosition(),
-                        $parameter->getName(),
-                        ArgumentGuard::location($parameter),
-                        self::reflectionTypeToString($parameter->getType()),
-                        implode(', ', array_map(static fn(string $id): string => "`{$id}`", array_keys($candidates))),
-                    ),
-                    0,
-                    null,
-                    $parameter->getName(),
-                );
-            }
-
-            if ($candidates !== []) {
-                $name = (string) array_key_first($candidates);
+            $type = $parameter->getType();
+            // An ordinary class dependency has a single candidate: avoid the
+            // candidate map used for unions and DNF types.
+            if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
+                $name = TypeMatcher::className($type, $parameter->getDeclaringClass());
+                if ($container->has($name)) {
+                    return [self::fromContainer($parameter, $name, $container), true];
+                }
                 // The resolver provides its own container for an exact
                 // `ContainerInterface` type: this is a resolver capability, not
-                // a container entry. An explicit definition was treated as a
-                // regular candidate above and wins naturally.
-                if ($candidates[$name]) {
+                // a container entry. An explicit definition wins naturally.
+                if (strcasecmp($name, ContainerInterface::class) === 0) {
                     return [$container, true];
                 }
-                return [self::fromContainer($parameter, $name, $container), true];
+            } else {
+                $candidates = self::candidates($parameter, $container);
+
+                if (count($candidates) > 1) {
+                    throw new UnresolvableParameterException(
+                        sprintf(
+                            'Cannot resolve required parameter #%d ($%s)%s of type %s: ambiguous, multiple candidates available (%s). Provide an explicit argument.',
+                            $parameter->getPosition(),
+                            $parameter->getName(),
+                            ArgumentGuard::location($parameter),
+                            self::reflectionTypeToString($parameter->getType()),
+                            implode(', ', array_map(
+                                static fn(string $id): string => "`{$id}`",
+                                array_keys($candidates),
+                            )),
+                        ),
+                        0,
+                        null,
+                        $parameter->getName(),
+                    );
+                }
+
+                if ($candidates !== []) {
+                    $name = (string) array_key_first($candidates);
+                    if ($candidates[$name]) {
+                        return [$container, true];
+                    }
+                    return [self::fromContainer($parameter, $name, $container), true];
+                }
             }
         }
 

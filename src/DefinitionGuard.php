@@ -77,6 +77,14 @@ final class DefinitionGuard
         $id = self::normalizeId($id);
         $target = $target !== null ? self::normalizeId($target) : null;
 
+        if (
+            !array_key_exists($class, $parameters)
+            && !array_key_exists($id, $parameters)
+            && ($target === null || !array_key_exists($target, $parameters))
+        ) {
+            return [];
+        }
+
         $keys = [];
         if ($class !== $target && $class !== $id) {
             $keys[] = $class;

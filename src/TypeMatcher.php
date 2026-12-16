@@ -49,14 +49,16 @@ final class TypeMatcher
     {
         /** @var class-string $name a non-builtin type names a class */
         $name = $type->getName();
-        if ($scope !== null) {
+        if ($scope === null) {
+            return $name;
+        }
+        if (strcasecmp($name, 'self') === 0) {
+            return $scope->getName();
+        }
+        if (strcasecmp($name, 'parent') === 0) {
             $parent = $scope->getParentClass();
             /** @var class-string $name */
-            $name = match (strtolower($name)) {
-                'self' => $scope->getName(),
-                'parent' => $parent !== false ? $parent->getName() : $name,
-                default => $name,
-            };
+            return $parent !== false ? $parent->getName() : $name;
         }
         return $name;
     }

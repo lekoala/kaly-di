@@ -353,6 +353,9 @@ final class Container implements ContainerInterface
         if ($configured !== []) {
             $this->assertKnownParameters($id, $class, $configured, $constructorParameters, $target);
         }
+        if ($constructorParameters === []) {
+            return [];
+        }
 
         $arguments = [];
         foreach ($configured as $paramName => $paramValue) {

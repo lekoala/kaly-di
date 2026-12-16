@@ -405,6 +405,29 @@ class ParametersTest extends TestCase
         Parameters::resolveParameters($parameters, ['param2' => 123]);
     }
 
+    public function testEmptySignatureSkipsContainerAndStillRejectsArguments(): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects($this->never())->method('has');
+        $container->expects($this->never())->method('get');
+
+        $this->assertSame([], Parameters::resolveParameters([], [], $container));
+
+        try {
+            Parameters::resolveParameters([], ['unknown' => 1], $container);
+            $this->fail('Named arguments must still be validated without parameters');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Unknown named argument(s): `unknown`', $e->getMessage());
+        }
+
+        try {
+            Parameters::resolveParameters([], [1], $container);
+            $this->fail('Positional arguments must still be validated without parameters');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('Too many positional arguments', $e->getMessage());
+        }
+    }
+
     public function testResolveParametersWithContainer(): void
     {
         $reflection = new ReflectionClass(ReflTestMock::class);

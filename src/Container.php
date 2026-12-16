@@ -227,17 +227,13 @@ final class Container implements ContainerInterface
             return $id;
         }
         if ($this->definitions->has($id)) {
-            $definitionId = DefinitionGuard::normalizeId($id);
-            $canonical = $definitionId;
+            $canonical = DefinitionGuard::normalizeId($id);
         } else {
             $class = ReflectionCache::canonicalName($id);
             if ($class === null) {
                 return null;
             }
-            if ($this->definitions->has($class)) {
-                $definitionId = $class;
-                $canonical = $class;
-            } else {
+            if (!$this->definitions->has($class)) {
                 // Conventions only apply to existing interfaces; concrete classes
                 // keep the autowiring path below untouched.
                 if (ConventionRule::matches($this->definitions, $class) || self::isAutowirable($class)) {
@@ -245,20 +241,21 @@ final class Container implements ContainerInterface
                 }
                 return null;
             }
+            $canonical = $class;
         }
 
         // An alias is available only when its target is available. This applies
         // both to the exact spelling and to a spelling resolved through the
         // canonical class name, so case variants and class_alias() names cannot
         // bypass target validation.
-        $target = $this->definitions->aliasFor($definitionId);
+        $target = $this->definitions->aliasFor($canonical);
         if ($target === null) {
             return $canonical;
         }
-        if (array_key_exists($definitionId, $seen)) {
+        if (array_key_exists($canonical, $seen)) {
             return $canonical;
         }
-        $seen[$definitionId] = true;
+        $seen[$canonical] = true;
         return $this->locateEntry($target, $seen) !== null ? $canonical : null;
     }
 

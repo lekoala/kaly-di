@@ -301,7 +301,7 @@ final class Parameters
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
                 $name = TypeMatcher::className($type, $parameter->getDeclaringClass());
                 if ($container instanceof Container) {
-                    $resolved = self::fromContainer($parameter, $name, $container);
+                    $resolved = self::fromAvailableContainer($parameter, $name, $container);
                     if ($resolved !== null) {
                         return [$resolved, true];
                     }
@@ -406,10 +406,23 @@ final class Parameters
         ContainerInterface $container,
     ): mixed {
         try {
-            if ($container instanceof Container) {
-                return $container->resolveAvailable($name);
-            }
             return $container->get($name);
+        } catch (UnresolvableParameterException $e) {
+            throw self::wrapFromContainerFailure($parameter, $e);
+        }
+    }
+
+    /**
+     * Resolve a single named dependency from this implementation once, or
+     * return null when it is unavailable so normal fallbacks still apply.
+     */
+    private static function fromAvailableContainer(
+        ReflectionParameter $parameter,
+        string $name,
+        Container $container,
+    ): ?object {
+        try {
+            return $container->resolveAvailable($name);
         } catch (UnresolvableParameterException $e) {
             throw self::wrapFromContainerFailure($parameter, $e);
         }

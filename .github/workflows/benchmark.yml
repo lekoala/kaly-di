@@ -1,0 +1,65 @@
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Benchmark mode
+        type: choice
+        options: [quick, full]
+        default: quick
+      samples:
+        description: Samples per metric
+        default: "5"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Informational benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          ini-values: zend.assertions=1
+          extensions: zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Composer install
+        run: composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Benchmark invariants
+        run: php bench/run.php --verify
+
+      - name: Run benchmark
+        run: >-
+          php -d zend.assertions=1 -d opcache.enable_cli=1 bench/run.php
+          ${{ inputs.mode == 'full' && '--full' || '' }}
+          --samples=${{ inputs.samples }}
+          --output=benchmark-results.json
+
+      - name: Compare with reference (informational only)
+        if: success() || failure()
+        continue-on-error: true
+        run: >-
+          php bench/compare.php bench/results/baseline-0.7.1.json benchmark-results.json
+          --filter=lifecycle
+
+      - name: Upload benchmark result
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: benchmark-results.json
+          if-no-files-found: error
+          retention-days: 14

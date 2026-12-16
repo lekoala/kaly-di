@@ -5,6 +5,7 @@
 /docs export-ignore
 /tests export-ignore
 /tools export-ignore
+/bench export-ignore
 /.editorconfig export-ignore
 /.gitattributes export-ignore
 /.gitignore export-ignore

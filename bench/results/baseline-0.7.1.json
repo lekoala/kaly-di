@@ -1,0 +1,1719 @@
+{
+    "meta": {
+        "mode": "quick",
+        "schema": "kaly-di-benchmark",
+        "protocol_version": "1",
+        "source_revision": "032cef6c2c9b5d345603fa16a638ae621b55a63b",
+        "source_tree_sha256": "6989dcbb576400dfe1b7b0ce0b6accb8544b4b6205484de401567fe81a6bb6d4",
+        "source_dirty": false,
+        "library_version": "0.7.1",
+        "php_version": "8.6.0",
+        "php_sapi": "cli",
+        "os_family": "Darwin",
+        "machine": "arm64",
+        "ini": {
+            "zend.assertions": "1",
+            "assert.exception": "1",
+            "opcache.enable": "1",
+            "opcache.enable_cli": "1",
+            "opcache.jit": "disable",
+            "opcache.jit_buffer_size": "64M",
+            "memory_limit": "512M"
+        },
+        "profiling_extensions": {
+            "zendtop": false,
+            "xdebug": false,
+            "pcov": false,
+            "xhprof": false,
+            "spx": false
+        },
+        "kaly_src": null,
+        "gc_disabled": true,
+        "samples": 5,
+        "timestamp": "2026-12-16T22:00:04+00:00"
+    },
+    "results": {
+        "lifecycle": {
+            "graph_autowire": {
+                "10": {
+                    "definition_build": {
+                        "ns_per_op": 76.7725,
+                        "min_ns_per_op": 76.25,
+                        "max_ns_per_op": 76.875,
+                        "samples": [
+                            76.875,
+                            76.7725,
+                            76.25,
+                            76.5625,
+                            76.875
+                        ],
+                        "ops_per_sample": 400
+                    },
+                    "container_create": {
+                        "ns_per_op": 73.4125,
+                        "min_ns_per_op": 73.0979,
+                        "max_ns_per_op": 74.35415,
+                        "samples": [
+                            73.0979,
+                            73.4125,
+                            74.35415,
+                            73.52915,
+                            73.11665
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 23480.417,
+                        "min_ns_per_op": 23333.458,
+                        "max_ns_per_op": 25331.375,
+                        "samples": [
+                            25331.375,
+                            23655.333,
+                            23480.417,
+                            23333.458,
+                            23411.5
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 26821.123,
+                        "min_ns_per_op": 26128.208,
+                        "max_ns_per_op": 27183.664,
+                        "samples": [
+                            26834.918,
+                            26307.907,
+                            26128.208,
+                            27183.664,
+                            26821.123
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 23872.25,
+                        "min_ns_per_op": 23545.958,
+                        "max_ns_per_op": 25620.75,
+                        "samples": [
+                            23545.958,
+                            23568.584,
+                            23872.25,
+                            25620.75,
+                            24222.375
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.54042,
+                        "min_ns_per_op": 29.28042,
+                        "max_ns_per_op": 30.71208,
+                        "samples": [
+                            29.28042,
+                            29.54042,
+                            30.71208,
+                            29.49541,
+                            29.84167
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 777.6458,
+                        "min_ns_per_op": 771.6875,
+                        "max_ns_per_op": 808.7458,
+                        "samples": [
+                            772.1875,
+                            808.7458,
+                            771.6875,
+                            790.0292,
+                            777.6458
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 411.667,
+                        "min_ns_per_op": 406.083,
+                        "max_ns_per_op": 431.542,
+                        "samples": [
+                            406.083,
+                            411.667,
+                            408.75,
+                            430.458,
+                            431.542
+                        ],
+                        "ops_per_sample": 1000
+                    }
+                },
+                "50": {
+                    "definition_build": {
+                        "ns_per_op": 74.4875,
+                        "min_ns_per_op": 74.475,
+                        "max_ns_per_op": 76.5625,
+                        "samples": [
+                            76.5625,
+                            74.4875,
+                            74.475,
+                            74.4875,
+                            74.475
+                        ],
+                        "ops_per_sample": 80
+                    },
+                    "container_create": {
+                        "ns_per_op": 74.20415,
+                        "min_ns_per_op": 73.55835,
+                        "max_ns_per_op": 79.42705,
+                        "samples": [
+                            74.20415,
+                            74.20415,
+                            73.55835,
+                            74.4479,
+                            79.42705
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 133515,
+                        "min_ns_per_op": 122186.665,
+                        "max_ns_per_op": 161478.54,
+                        "samples": [
+                            122186.665,
+                            131149.165,
+                            133515,
+                            142133.955,
+                            161478.54
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 139334.64,
+                        "min_ns_per_op": 138526.04,
+                        "max_ns_per_op": 141983.805,
+                        "samples": [
+                            140741.445,
+                            138847.305,
+                            138526.04,
+                            139334.64,
+                            141983.805
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 126380.625,
+                        "min_ns_per_op": 124419.165,
+                        "max_ns_per_op": 127250.415,
+                        "samples": [
+                            126847.5,
+                            124708.125,
+                            127250.415,
+                            126380.625,
+                            124419.165
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.48167,
+                        "min_ns_per_op": 29.2075,
+                        "max_ns_per_op": 29.91875,
+                        "samples": [
+                            29.91875,
+                            29.2075,
+                            29.55125,
+                            29.48167,
+                            29.39333
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 775.975,
+                        "min_ns_per_op": 768.0792,
+                        "max_ns_per_op": 788.3709,
+                        "samples": [
+                            782.7083,
+                            788.3709,
+                            772.4583,
+                            775.975,
+                            768.0792
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 1958.75,
+                        "min_ns_per_op": 1945,
+                        "max_ns_per_op": 1998.335,
+                        "samples": [
+                            1958.75,
+                            1945.415,
+                            1998.335,
+                            1992.915,
+                            1945
+                        ],
+                        "ops_per_sample": 200
+                    }
+                },
+                "200": {
+                    "definition_build": {
+                        "ns_per_op": 75,
+                        "min_ns_per_op": 72.9,
+                        "max_ns_per_op": 83.35,
+                        "samples": [
+                            83.35,
+                            79.15,
+                            72.9,
+                            72.9,
+                            75
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "container_create": {
+                        "ns_per_op": 73.9792,
+                        "min_ns_per_op": 73.13335,
+                        "max_ns_per_op": 79.57705,
+                        "samples": [
+                            73.38955,
+                            79.57705,
+                            73.9792,
+                            74.2375,
+                            73.13335
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 496725.84,
+                        "min_ns_per_op": 487715,
+                        "max_ns_per_op": 516361.66,
+                        "samples": [
+                            494595.84,
+                            487715,
+                            496725.84,
+                            516168.34,
+                            516361.66
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 565321.66,
+                        "min_ns_per_op": 560364.92,
+                        "max_ns_per_op": 575685.74,
+                        "samples": [
+                            564429.14,
+                            575685.74,
+                            565321.66,
+                            560364.92,
+                            567778.3
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 510470.84,
+                        "min_ns_per_op": 501300,
+                        "max_ns_per_op": 515895.82,
+                        "samples": [
+                            501300,
+                            515895.82,
+                            514909.18,
+                            510470.84,
+                            505145
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 30.1225,
+                        "min_ns_per_op": 29.56875,
+                        "max_ns_per_op": 31.86333,
+                        "samples": [
+                            30.1225,
+                            29.77375,
+                            29.56875,
+                            31.86333,
+                            30.5375
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 802.5959,
+                        "min_ns_per_op": 786.725,
+                        "max_ns_per_op": 810.8916,
+                        "samples": [
+                            802.5959,
+                            810.1167,
+                            799.975,
+                            786.725,
+                            810.8916
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 9755,
+                        "min_ns_per_op": 9690.82,
+                        "max_ns_per_op": 10727.5,
+                        "samples": [
+                            9756.66,
+                            9755,
+                            9702.5,
+                            10727.5,
+                            9690.82
+                        ],
+                        "ops_per_sample": 50
+                    }
+                },
+                "500": {
+                    "definition_build": {
+                        "ns_per_op": 83.375,
+                        "min_ns_per_op": 78.125,
+                        "max_ns_per_op": 119.75,
+                        "samples": [
+                            119.75,
+                            93.75,
+                            83.375,
+                            83.25,
+                            78.125
+                        ],
+                        "ops_per_sample": 8
+                    },
+                    "container_create": {
+                        "ns_per_op": 75.50625,
+                        "min_ns_per_op": 75.3375,
+                        "max_ns_per_op": 77.31665,
+                        "samples": [
+                            75.50625,
+                            76.3896,
+                            77.31665,
+                            75.34375,
+                            75.3375
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 1332479.2,
+                        "min_ns_per_op": 1281083.35,
+                        "max_ns_per_op": 1569697.95,
+                        "samples": [
+                            1569697.95,
+                            1288381.25,
+                            1333510.4,
+                            1332479.2,
+                            1281083.35
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 1438585.4,
+                        "min_ns_per_op": 1429679.15,
+                        "max_ns_per_op": 1450881.35,
+                        "samples": [
+                            1438585.4,
+                            1450881.35,
+                            1446868.7,
+                            1433645.85,
+                            1429679.15
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 1327877.1,
+                        "min_ns_per_op": 1286881.25,
+                        "max_ns_per_op": 1356079.15,
+                        "samples": [
+                            1327877.1,
+                            1356079.15,
+                            1336760.4,
+                            1286881.25,
+                            1325766.65
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.30959,
+                        "min_ns_per_op": 29.13334,
+                        "max_ns_per_op": 29.36625,
+                        "samples": [
+                            29.2475,
+                            29.30959,
+                            29.13334,
+                            29.31541,
+                            29.36625
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 793.0542,
+                        "min_ns_per_op": 791.9291,
+                        "max_ns_per_op": 804.1125,
+                        "samples": [
+                            804.1125,
+                            793.0542,
+                            792.4333,
+                            791.9291,
+                            795.7333
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 23766.65,
+                        "min_ns_per_op": 23662.5,
+                        "max_ns_per_op": 24552.1,
+                        "samples": [
+                            23662.5,
+                            23664.6,
+                            24387.5,
+                            24552.1,
+                            23766.65
+                        ],
+                        "ops_per_sample": 20
+                    }
+                }
+            },
+            "graph_explicit": {
+                "10": {
+                    "definition_build": {
+                        "ns_per_op": 4745,
+                        "min_ns_per_op": 4712.395,
+                        "max_ns_per_op": 4780.105,
+                        "samples": [
+                            4780.105,
+                            4745,
+                            4738.645,
+                            4712.395,
+                            4769.4775
+                        ],
+                        "ops_per_sample": 400
+                    },
+                    "container_create": {
+                        "ns_per_op": 75.1854,
+                        "min_ns_per_op": 74.8854,
+                        "max_ns_per_op": 75.88335,
+                        "samples": [
+                            75.32915,
+                            74.8854,
+                            75.04375,
+                            75.88335,
+                            75.1854
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 14888.417,
+                        "min_ns_per_op": 14678.125,
+                        "max_ns_per_op": 16347.416,
+                        "samples": [
+                            15887.333,
+                            14678.125,
+                            14888.417,
+                            16347.416,
+                            14682.791
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 15944.385,
+                        "min_ns_per_op": 15463.131,
+                        "max_ns_per_op": 16717.418,
+                        "samples": [
+                            15586.937,
+                            15950.348,
+                            15463.131,
+                            15944.385,
+                            16717.418
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 15127.375,
+                        "min_ns_per_op": 14861.375,
+                        "max_ns_per_op": 15359.917,
+                        "samples": [
+                            15158.584,
+                            15359.917,
+                            15127.375,
+                            14941.084,
+                            14861.375
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 30.18708,
+                        "min_ns_per_op": 29.34375,
+                        "max_ns_per_op": 30.9775,
+                        "samples": [
+                            30.52334,
+                            29.58042,
+                            29.34375,
+                            30.9775,
+                            30.18708
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 557.3167,
+                        "min_ns_per_op": 555.475,
+                        "max_ns_per_op": 574.1958,
+                        "samples": [
+                            555.9375,
+                            555.475,
+                            557.3167,
+                            559.4542,
+                            574.1958
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 408.5,
+                        "min_ns_per_op": 406.084,
+                        "max_ns_per_op": 463.792,
+                        "samples": [
+                            406.084,
+                            408.834,
+                            406.209,
+                            408.5,
+                            463.792
+                        ],
+                        "ops_per_sample": 1000
+                    }
+                },
+                "50": {
+                    "definition_build": {
+                        "ns_per_op": 23694.7875,
+                        "min_ns_per_op": 23266.675,
+                        "max_ns_per_op": 25467.1875,
+                        "samples": [
+                            23266.675,
+                            23781.775,
+                            23694.7875,
+                            25467.1875,
+                            23470.3125
+                        ],
+                        "ops_per_sample": 80
+                    },
+                    "container_create": {
+                        "ns_per_op": 76.84375,
+                        "min_ns_per_op": 75.50625,
+                        "max_ns_per_op": 80.1792,
+                        "samples": [
+                            75.50625,
+                            76.84375,
+                            80.1792,
+                            75.8854,
+                            77.1104
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 77805.835,
+                        "min_ns_per_op": 76890.835,
+                        "max_ns_per_op": 84405.205,
+                        "samples": [
+                            84405.205,
+                            77534.79,
+                            77805.835,
+                            82788.335,
+                            76890.835
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 82714.765,
+                        "min_ns_per_op": 80720.21,
+                        "max_ns_per_op": 83906.73,
+                        "samples": [
+                            80720.21,
+                            83906.73,
+                            82714.765,
+                            83505.815,
+                            81056.065
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 77194.79,
+                        "min_ns_per_op": 76691.25,
+                        "max_ns_per_op": 79981.665,
+                        "samples": [
+                            76912.5,
+                            77194.79,
+                            79981.665,
+                            76691.25,
+                            78008.955
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.77208,
+                        "min_ns_per_op": 29.21208,
+                        "max_ns_per_op": 30.58,
+                        "samples": [
+                            29.77208,
+                            29.21208,
+                            30.58,
+                            29.26042,
+                            29.8175
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 545.4208,
+                        "min_ns_per_op": 544.7666,
+                        "max_ns_per_op": 560.3416,
+                        "samples": [
+                            551.975,
+                            545.4208,
+                            544.7666,
+                            560.3416,
+                            545.2292
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 1953.75,
+                        "min_ns_per_op": 1953.125,
+                        "max_ns_per_op": 1967.5,
+                        "samples": [
+                            1953.125,
+                            1953.75,
+                            1967.5,
+                            1953.335,
+                            1965
+                        ],
+                        "ops_per_sample": 200
+                    }
+                },
+                "200": {
+                    "definition_build": {
+                        "ns_per_op": 93491.65,
+                        "min_ns_per_op": 93197.9,
+                        "max_ns_per_op": 97150,
+                        "samples": [
+                            93929.2,
+                            97150,
+                            93491.65,
+                            93197.9,
+                            93306.25
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "container_create": {
+                        "ns_per_op": 76.9583,
+                        "min_ns_per_op": 74.9625,
+                        "max_ns_per_op": 77.1604,
+                        "samples": [
+                            77.1604,
+                            74.9625,
+                            77.025,
+                            75.1479,
+                            76.9583
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 453938.34,
+                        "min_ns_per_op": 354288.34,
+                        "max_ns_per_op": 518161.66,
+                        "samples": [
+                            518161.66,
+                            501671.66,
+                            453938.34,
+                            373013.32,
+                            354288.34
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 357205.78,
+                        "min_ns_per_op": 338725.9,
+                        "max_ns_per_op": 450540.8,
+                        "samples": [
+                            450540.8,
+                            357205.78,
+                            363020.9,
+                            338725.9,
+                            347358.3
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 326633.34,
+                        "min_ns_per_op": 317955,
+                        "max_ns_per_op": 345122.5,
+                        "samples": [
+                            317955,
+                            321358.34,
+                            326872.5,
+                            345122.5,
+                            326633.34
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 30.70291,
+                        "min_ns_per_op": 29.20917,
+                        "max_ns_per_op": 33.12916,
+                        "samples": [
+                            29.20917,
+                            29.76791,
+                            33.12916,
+                            30.70291,
+                            32.58042
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 588.6167,
+                        "min_ns_per_op": 563.5917,
+                        "max_ns_per_op": 608.5959,
+                        "samples": [
+                            608.5959,
+                            606.2792,
+                            573.6459,
+                            563.5917,
+                            588.6167
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 9610.82,
+                        "min_ns_per_op": 9538.34,
+                        "max_ns_per_op": 9715.82,
+                        "samples": [
+                            9715.82,
+                            9651.66,
+                            9538.34,
+                            9610.82,
+                            9610.82
+                        ],
+                        "ops_per_sample": 50
+                    }
+                },
+                "500": {
+                    "definition_build": {
+                        "ns_per_op": 250583.375,
+                        "min_ns_per_op": 248281.25,
+                        "max_ns_per_op": 261510.5,
+                        "samples": [
+                            261510.5,
+                            250583.375,
+                            258125,
+                            249020.875,
+                            248281.25
+                        ],
+                        "ops_per_sample": 8
+                    },
+                    "container_create": {
+                        "ns_per_op": 76.09165,
+                        "min_ns_per_op": 75.5521,
+                        "max_ns_per_op": 76.28125,
+                        "samples": [
+                            76.28125,
+                            75.97295,
+                            76.13545,
+                            76.09165,
+                            75.5521
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 837170.8,
+                        "min_ns_per_op": 831908.3,
+                        "max_ns_per_op": 864860.45,
+                        "samples": [
+                            831908.3,
+                            864860.45,
+                            847970.85,
+                            832066.65,
+                            837170.8
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 872872.9,
+                        "min_ns_per_op": 865141.6,
+                        "max_ns_per_op": 908485.3,
+                        "samples": [
+                            866091.75,
+                            886289.75,
+                            872872.9,
+                            908485.3,
+                            865141.6
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 833164.6,
+                        "min_ns_per_op": 802089.55,
+                        "max_ns_per_op": 863233.35,
+                        "samples": [
+                            856060.45,
+                            815029.2,
+                            863233.35,
+                            833164.6,
+                            802089.55
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 31.16833,
+                        "min_ns_per_op": 29.555,
+                        "max_ns_per_op": 31.46667,
+                        "samples": [
+                            30.1825,
+                            29.555,
+                            31.16833,
+                            31.46667,
+                            31.325
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 1053.6708,
+                        "min_ns_per_op": 776.4083,
+                        "max_ns_per_op": 2271.1208,
+                        "samples": [
+                            1053.6708,
+                            1851.1625,
+                            2271.1208,
+                            776.4083,
+                            861.5292
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 23904.15,
+                        "min_ns_per_op": 23754.2,
+                        "max_ns_per_op": 25308.35,
+                        "samples": [
+                            25308.35,
+                            24535.45,
+                            23781.25,
+                            23754.2,
+                            23904.15
+                        ],
+                        "ops_per_sample": 20
+                    }
+                }
+            },
+            "realistic": {
+                "10": {
+                    "definition_build": {
+                        "ns_per_op": 3156.5625,
+                        "min_ns_per_op": 3083.23,
+                        "max_ns_per_op": 3279.6875,
+                        "samples": [
+                            3279.6875,
+                            3156.5625,
+                            3208.96,
+                            3083.23,
+                            3084.7925
+                        ],
+                        "ops_per_sample": 400
+                    },
+                    "container_create": {
+                        "ns_per_op": 79.11875,
+                        "min_ns_per_op": 77.18955,
+                        "max_ns_per_op": 83.1875,
+                        "samples": [
+                            79.42085,
+                            77.18955,
+                            83.1875,
+                            79.11875,
+                            77.2229
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 30740.084,
+                        "min_ns_per_op": 29389.166,
+                        "max_ns_per_op": 31723.459,
+                        "samples": [
+                            30865.583,
+                            30740.084,
+                            29554.875,
+                            29389.166,
+                            31723.459
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 32903.88,
+                        "min_ns_per_op": 32531.126,
+                        "max_ns_per_op": 33150.825,
+                        "samples": [
+                            33150.825,
+                            32903.88,
+                            32749.45,
+                            33029.168,
+                            32531.126
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 29772.75,
+                        "min_ns_per_op": 29131.167,
+                        "max_ns_per_op": 67309.458,
+                        "samples": [
+                            29531.209,
+                            29131.167,
+                            29937.875,
+                            29772.75,
+                            67309.458
+                        ],
+                        "ops_per_sample": 1000
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 85.93833,
+                        "min_ns_per_op": 46.74791,
+                        "max_ns_per_op": 117.1775,
+                        "samples": [
+                            46.74791,
+                            117.1775,
+                            116.84625,
+                            85.93833,
+                            77.89083
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 869.8042,
+                        "min_ns_per_op": 797.0917,
+                        "max_ns_per_op": 1596.4667,
+                        "samples": [
+                            919.3041,
+                            811.5,
+                            1596.4667,
+                            869.8042,
+                            797.0917
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 395.625,
+                        "min_ns_per_op": 388.25,
+                        "max_ns_per_op": 404.542,
+                        "samples": [
+                            401.917,
+                            404.542,
+                            391.5,
+                            395.625,
+                            388.25
+                        ],
+                        "ops_per_sample": 1000
+                    }
+                },
+                "50": {
+                    "definition_build": {
+                        "ns_per_op": 15399.475,
+                        "min_ns_per_op": 15034.375,
+                        "max_ns_per_op": 17265.1125,
+                        "samples": [
+                            16078.125,
+                            15399.475,
+                            17265.1125,
+                            15252.0875,
+                            15034.375
+                        ],
+                        "ops_per_sample": 80
+                    },
+                    "container_create": {
+                        "ns_per_op": 78.05835,
+                        "min_ns_per_op": 77.6146,
+                        "max_ns_per_op": 81.7042,
+                        "samples": [
+                            77.6146,
+                            81.7042,
+                            77.9104,
+                            78.05835,
+                            78.7875
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 161636.67,
+                        "min_ns_per_op": 159685.625,
+                        "max_ns_per_op": 166737.29,
+                        "samples": [
+                            160789.585,
+                            159685.625,
+                            164288.125,
+                            161636.67,
+                            166737.29
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 174190.595,
+                        "min_ns_per_op": 171641.265,
+                        "max_ns_per_op": 175005.655,
+                        "samples": [
+                            174598.555,
+                            174190.595,
+                            173058.565,
+                            171641.265,
+                            175005.655
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 159605.625,
+                        "min_ns_per_op": 154889.375,
+                        "max_ns_per_op": 168213.33,
+                        "samples": [
+                            160342.29,
+                            157521.67,
+                            154889.375,
+                            159605.625,
+                            168213.33
+                        ],
+                        "ops_per_sample": 200
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.47333,
+                        "min_ns_per_op": 29.20334,
+                        "max_ns_per_op": 29.97333,
+                        "samples": [
+                            29.63834,
+                            29.47333,
+                            29.43625,
+                            29.97333,
+                            29.20334
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 788.5084,
+                        "min_ns_per_op": 779.1458,
+                        "max_ns_per_op": 810.4625,
+                        "samples": [
+                            799.4417,
+                            780.7834,
+                            788.5084,
+                            779.1458,
+                            810.4625
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 1956.25,
+                        "min_ns_per_op": 1953.75,
+                        "max_ns_per_op": 1970,
+                        "samples": [
+                            1956.25,
+                            1953.75,
+                            1964.375,
+                            1970,
+                            1955.625
+                        ],
+                        "ops_per_sample": 200
+                    }
+                },
+                "200": {
+                    "definition_build": {
+                        "ns_per_op": 60681.25,
+                        "min_ns_per_op": 60047.9,
+                        "max_ns_per_op": 61841.65,
+                        "samples": [
+                            61841.65,
+                            60864.55,
+                            60047.9,
+                            60681.25,
+                            60356.25
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "container_create": {
+                        "ns_per_op": 79.0375,
+                        "min_ns_per_op": 77.7896,
+                        "max_ns_per_op": 91.4021,
+                        "samples": [
+                            78.96875,
+                            79.0375,
+                            77.7896,
+                            91.4021,
+                            81.63125
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 675315.84,
+                        "min_ns_per_op": 637538.34,
+                        "max_ns_per_op": 758215.82,
+                        "samples": [
+                            676541.66,
+                            637538.34,
+                            675315.84,
+                            661250.84,
+                            758215.82
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 989999.26,
+                        "min_ns_per_op": 712874.12,
+                        "max_ns_per_op": 1023613.3,
+                        "samples": [
+                            950106.64,
+                            712874.12,
+                            1017431.6,
+                            989999.26,
+                            1023613.3
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 649127.5,
+                        "min_ns_per_op": 638381.68,
+                        "max_ns_per_op": 792918.34,
+                        "samples": [
+                            792918.34,
+                            660490.82,
+                            638381.68,
+                            649127.5,
+                            639129.16
+                        ],
+                        "ops_per_sample": 50
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 29.98084,
+                        "min_ns_per_op": 29.36209,
+                        "max_ns_per_op": 30.93292,
+                        "samples": [
+                            29.36209,
+                            30.93292,
+                            29.99625,
+                            29.98084,
+                            29.92625
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 817.0708,
+                        "min_ns_per_op": 805.7125,
+                        "max_ns_per_op": 823.9292,
+                        "samples": [
+                            806.3709,
+                            823.9292,
+                            805.7125,
+                            817.0708,
+                            819.0541
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 10815,
+                        "min_ns_per_op": 10388.32,
+                        "max_ns_per_op": 12190,
+                        "samples": [
+                            10388.32,
+                            12190,
+                            11375.82,
+                            10815,
+                            10507.5
+                        ],
+                        "ops_per_sample": 50
+                    }
+                },
+                "500": {
+                    "definition_build": {
+                        "ns_per_op": 153921.875,
+                        "min_ns_per_op": 150119.75,
+                        "max_ns_per_op": 154494.75,
+                        "samples": [
+                            154494.75,
+                            153921.875,
+                            150927.125,
+                            150119.75,
+                            154151
+                        ],
+                        "ops_per_sample": 8
+                    },
+                    "container_create": {
+                        "ns_per_op": 78.23125,
+                        "min_ns_per_op": 77.60835,
+                        "max_ns_per_op": 90.95,
+                        "samples": [
+                            77.60835,
+                            90.95,
+                            78.7354,
+                            77.81665,
+                            78.23125
+                        ],
+                        "ops_per_sample": 20000
+                    },
+                    "first_resolution_warm": {
+                        "ns_per_op": 1702029.2,
+                        "min_ns_per_op": 1672147.95,
+                        "max_ns_per_op": 1934897.9,
+                        "samples": [
+                            1702029.2,
+                            1676714.6,
+                            1832056.25,
+                            1934897.9,
+                            1672147.95
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "first_resolution_cold": {
+                        "ns_per_op": 1735791.6,
+                        "min_ns_per_op": 1697700.15,
+                        "max_ns_per_op": 1773935.25,
+                        "samples": [
+                            1773277.15,
+                            1735791.6,
+                            1735764.55,
+                            1773935.25,
+                            1697700.15
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "fresh_container_resolve_warm": {
+                        "ns_per_op": 1696614.55,
+                        "min_ns_per_op": 1689547.95,
+                        "max_ns_per_op": 2030716.65,
+                        "samples": [
+                            1689547.95,
+                            1695720.8,
+                            1696614.55,
+                            1890731.25,
+                            2030716.65
+                        ],
+                        "ops_per_sample": 20
+                    },
+                    "shared_reuse_canonical": {
+                        "ns_per_op": 32.18042,
+                        "min_ns_per_op": 29.87375,
+                        "max_ns_per_op": 37.53584,
+                        "samples": [
+                            29.87375,
+                            32.18042,
+                            32.17625,
+                            33.26833,
+                            37.53584
+                        ],
+                        "ops_per_sample": 100000
+                    },
+                    "shared_reuse_noncanonical": {
+                        "ns_per_op": 1059.9708,
+                        "min_ns_per_op": 992.8959,
+                        "max_ns_per_op": 1380.9167,
+                        "samples": [
+                            1065.7833,
+                            1380.9167,
+                            1059.9708,
+                            1045.875,
+                            992.8959
+                        ],
+                        "ops_per_sample": 10000
+                    },
+                    "manual_instantiation": {
+                        "ns_per_op": 30987.5,
+                        "min_ns_per_op": 29075,
+                        "max_ns_per_op": 33710.4,
+                        "samples": [
+                            29075,
+                            30033.3,
+                            31454.2,
+                            30987.5,
+                            33710.4
+                        ],
+                        "ops_per_sample": 20
+                    }
+                }
+            }
+        },
+        "unused": {
+            "0": {
+                "definition_build": {
+                    "ns_per_op": 3209.165,
+                    "min_ns_per_op": 3046.46,
+                    "max_ns_per_op": 3722.71,
+                    "samples": [
+                        3046.46,
+                        3212.5,
+                        3722.71,
+                        3209.165,
+                        3067.92
+                    ],
+                    "ops_per_sample": 200
+                },
+                "container_create": {
+                    "ns_per_op": 84.78125,
+                    "min_ns_per_op": 80.8604,
+                    "max_ns_per_op": 84.88335,
+                    "samples": [
+                        84.88335,
+                        80.8604,
+                        84.69585,
+                        84.81665,
+                        84.78125
+                    ],
+                    "ops_per_sample": 20000
+                },
+                "first_resolution_warm": {
+                    "ns_per_op": 51009.458,
+                    "min_ns_per_op": 33319.875,
+                    "max_ns_per_op": 69722.5,
+                    "samples": [
+                        51009.458,
+                        37594.125,
+                        33319.875,
+                        69722.5,
+                        61973.625
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "fresh_container_resolve_warm": {
+                    "ns_per_op": 30778.667,
+                    "min_ns_per_op": 29888,
+                    "max_ns_per_op": 33515.541,
+                    "samples": [
+                        33411.792,
+                        33515.541,
+                        30778.667,
+                        30573.458,
+                        29888
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "shared_reuse_canonical": {
+                    "ns_per_op": 31.87625,
+                    "min_ns_per_op": 29.58291,
+                    "max_ns_per_op": 34.96917,
+                    "samples": [
+                        30.78917,
+                        29.58291,
+                        31.87625,
+                        33.075,
+                        34.96917
+                    ],
+                    "ops_per_sample": 100000
+                }
+            },
+            "100": {
+                "definition_build": {
+                    "ns_per_op": 51804.15,
+                    "min_ns_per_op": 50387.5,
+                    "max_ns_per_op": 59189.55,
+                    "samples": [
+                        51804.15,
+                        59189.55,
+                        59168.75,
+                        50714.6,
+                        50387.5
+                    ],
+                    "ops_per_sample": 20
+                },
+                "container_create": {
+                    "ns_per_op": 87.53335,
+                    "min_ns_per_op": 83.9979,
+                    "max_ns_per_op": 89.5917,
+                    "samples": [
+                        86.05,
+                        83.9979,
+                        87.53335,
+                        89.5917,
+                        88.8396
+                    ],
+                    "ops_per_sample": 20000
+                },
+                "first_resolution_warm": {
+                    "ns_per_op": 31349.167,
+                    "min_ns_per_op": 30335.083,
+                    "max_ns_per_op": 33332.875,
+                    "samples": [
+                        33332.875,
+                        30524.709,
+                        30335.083,
+                        31349.167,
+                        32194.833
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "fresh_container_resolve_warm": {
+                    "ns_per_op": 30450,
+                    "min_ns_per_op": 30072.292,
+                    "max_ns_per_op": 31161.916,
+                    "samples": [
+                        30450,
+                        30280.625,
+                        30072.292,
+                        31161.916,
+                        30813.292
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "shared_reuse_canonical": {
+                    "ns_per_op": 29.145,
+                    "min_ns_per_op": 29.00416,
+                    "max_ns_per_op": 29.74292,
+                    "samples": [
+                        29.00416,
+                        29.74292,
+                        29.145,
+                        29.33833,
+                        29.10167
+                    ],
+                    "ops_per_sample": 100000
+                }
+            },
+            "500": {
+                "definition_build": {
+                    "ns_per_op": 224968.75,
+                    "min_ns_per_op": 223093.75,
+                    "max_ns_per_op": 354072.75,
+                    "samples": [
+                        264572.75,
+                        224968.75,
+                        354072.75,
+                        224010.5,
+                        223093.75
+                    ],
+                    "ops_per_sample": 4
+                },
+                "container_create": {
+                    "ns_per_op": 79.39795,
+                    "min_ns_per_op": 77.125,
+                    "max_ns_per_op": 89.49585,
+                    "samples": [
+                        77.45625,
+                        86.91455,
+                        79.39795,
+                        77.125,
+                        89.49585
+                    ],
+                    "ops_per_sample": 20000
+                },
+                "first_resolution_warm": {
+                    "ns_per_op": 31237.708,
+                    "min_ns_per_op": 30617.917,
+                    "max_ns_per_op": 32485,
+                    "samples": [
+                        32485,
+                        30617.917,
+                        31237.708,
+                        31218.75,
+                        31324.375
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "fresh_container_resolve_warm": {
+                    "ns_per_op": 29717.042,
+                    "min_ns_per_op": 29188.583,
+                    "max_ns_per_op": 30824.708,
+                    "samples": [
+                        29724,
+                        29449.375,
+                        29717.042,
+                        30824.708,
+                        29188.583
+                    ],
+                    "ops_per_sample": 1000
+                },
+                "shared_reuse_canonical": {
+                    "ns_per_op": 29.06333,
+                    "min_ns_per_op": 28.62583,
+                    "max_ns_per_op": 29.81041,
+                    "samples": [
+                        28.74875,
+                        29.06333,
+                        29.6325,
+                        29.81041,
+                        28.62583
+                    ],
+                    "ops_per_sample": 100000
+                }
+            }
+        },
+        "injector": {
+            "injector_make_leaf": {
+                "ns_per_op": 236.93125,
+                "min_ns_per_op": 230.00625,
+                "max_ns_per_op": 247.93125,
+                "samples": [
+                    236.93125,
+                    240.05625,
+                    247.93125,
+                    235.525,
+                    230.00625
+                ],
+                "ops_per_sample": 20000
+            },
+            "injector_make_consumer_shared_dep": {
+                "ns_per_op": 813.05,
+                "min_ns_per_op": 788.125,
+                "max_ns_per_op": 833.5833,
+                "samples": [
+                    808.3333,
+                    833.5833,
+                    817.9292,
+                    788.125,
+                    813.05
+                ],
+                "ops_per_sample": 10000
+            },
+            "injector_invoke_closure": {
+                "ns_per_op": 1383.35,
+                "min_ns_per_op": 1360.1958,
+                "max_ns_per_op": 1573.5375,
+                "samples": [
+                    1362.7375,
+                    1360.1958,
+                    1570.2291,
+                    1573.5375,
+                    1383.35
+                ],
+                "ops_per_sample": 10000
+            },
+            "manual_new_leaf": {
+                "ns_per_op": 23.74083,
+                "min_ns_per_op": 23.09583,
+                "max_ns_per_op": 24.56208,
+                "samples": [
+                    24.50333,
+                    23.40958,
+                    24.56208,
+                    23.74083,
+                    23.09583
+                ],
+                "ops_per_sample": 100000
+            },
+            "manual_new_consumer": {
+                "ns_per_op": 55.345,
+                "min_ns_per_op": 53.14458,
+                "max_ns_per_op": 56.55916,
+                "samples": [
+                    56.55916,
+                    53.14458,
+                    53.19875,
+                    55.345,
+                    55.59625
+                ],
+                "ops_per_sample": 100000
+            },
+            "manual_closure_call": {
+                "ns_per_op": 21.58542,
+                "min_ns_per_op": 21.47875,
+                "max_ns_per_op": 22.45708,
+                "samples": [
+                    21.58542,
+                    22.37,
+                    21.47875,
+                    21.50375,
+                    22.45708
+                ],
+                "ops_per_sample": 100000
+            }
+        },
+        "reflection_cache": {
+            "canonical_name_warm": {
+                "ns_per_op": 82.8475,
+                "min_ns_per_op": 82.05584,
+                "max_ns_per_op": 84.41625,
+                "samples": [
+                    82.38209,
+                    84.31791,
+                    82.8475,
+                    82.05584,
+                    84.41625
+                ],
+                "ops_per_sample": 100000
+            },
+            "canonical_name_cold": {
+                "ns_per_op": 140.0815,
+                "min_ns_per_op": 139.6645,
+                "max_ns_per_op": 141.7915,
+                "samples": [
+                    141.7915,
+                    139.6645,
+                    140.055,
+                    140.922,
+                    140.0815
+                ],
+                "ops_per_sample": 2000
+            },
+            "canonical_name_raw": {
+                "ns_per_op": 45.045,
+                "min_ns_per_op": 44.77,
+                "max_ns_per_op": 45.7725,
+                "samples": [
+                    44.77,
+                    45.063,
+                    44.92,
+                    45.045,
+                    45.7725
+                ],
+                "ops_per_sample": 2000
+            },
+            "reflection_warm": {
+                "ns_per_op": 86.4875,
+                "min_ns_per_op": 84.89416,
+                "max_ns_per_op": 88.84708,
+                "samples": [
+                    88.84708,
+                    84.89416,
+                    86.4875,
+                    85.4175,
+                    87.955
+                ],
+                "ops_per_sample": 100000
+            },
+            "reflection_cold": {
+                "ns_per_op": 237.8955,
+                "min_ns_per_op": 235.8305,
+                "max_ns_per_op": 255.3545,
+                "samples": [
+                    255.3545,
+                    237.3715,
+                    240.1025,
+                    235.8305,
+                    237.8955
+                ],
+                "ops_per_sample": 2000
+            },
+            "reflection_raw": {
+                "ns_per_op": 121.3155,
+                "min_ns_per_op": 120.602,
+                "max_ns_per_op": 124.8605,
+                "samples": [
+                    124.8605,
+                    120.7265,
+                    121.482,
+                    120.602,
+                    121.3155
+                ],
+                "ops_per_sample": 2000
+            },
+            "hierarchy_warm": {
+                "ns_per_op": 87.84083,
+                "min_ns_per_op": 87.06542,
+                "max_ns_per_op": 89.51208,
+                "samples": [
+                    88.29292,
+                    89.51208,
+                    87.06542,
+                    87.225,
+                    87.84083
+                ],
+                "ops_per_sample": 100000
+            },
+            "hierarchy_cold": {
+                "ns_per_op": 292.94,
+                "min_ns_per_op": 291.523,
+                "max_ns_per_op": 319.252,
+                "samples": [
+                    319.252,
+                    296.223,
+                    291.7325,
+                    291.523,
+                    292.94
+                ],
+                "ops_per_sample": 2000
+            },
+            "hierarchy_raw": {
+                "ns_per_op": 172.671,
+                "min_ns_per_op": 172.51,
+                "max_ns_per_op": 185.7225,
+                "samples": [
+                    172.51,
+                    172.671,
+                    172.5535,
+                    172.82,
+                    185.7225
+                ],
+                "ops_per_sample": 2000
+            }
+        }
+    }
+}

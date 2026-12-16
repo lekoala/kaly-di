@@ -112,6 +112,10 @@ jobs:
         if: success() || failure()
         run: composer phpunit:prod
 
+      - name: Benchmark scenario invariants
+        if: success() || failure()
+        run: php bench/run.php --verify
+
   api:
     name: Public API snapshot
     runs-on: ubuntu-latest

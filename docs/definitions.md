@@ -143,7 +143,7 @@ which permits forward references in a composition.
 Aliases cannot carry their own parameters or callbacks, and alias cycles
 between declared ids are rejected at registration. A cycle that only appears
 after class-name canonicalization (a case variant or `class_alias()`) cannot
-be detected from the raw map: with assertions enabled, a non-canonical
+be detected from the raw map: with eager assertions enabled, a non-canonical
 namespaced alias id or target is rejected at registration with an
 `AssertionError`; when stored (assertions disabled, or a short global or
 `class_alias()` spelling), resolution reports it as a
@@ -583,6 +583,31 @@ Argument types are validated at resolution in both modes.
 `DefinitionException` extends `LogicException` and also implements the PSR-11
 `ContainerExceptionInterface`, because it can surface from `Container::get()` —
 for instance when a factory returns an illegal value.
+
+### Eager registration assertions
+
+With PHP assertions enabled, registering a service can autoload its class even
+if the application never requests it. To keep PHP assertions active elsewhere
+while skipping these checks, use either form below.
+
+```php
+$definitions = Definitions::create(eagerAssertions: false);
+// Equivalent constructor form
+$definitions = new Definitions(eagerAssertions: false);
+```
+
+The default is `true`. It cannot enable assertions disabled by PHP. Setting it
+to `false` skips registration checks for class existence, compatibility and
+canonical spelling. A misspelled class id can become a separate entry, so
+some skipped diagnostics may never surface. Keep the default in composition
+tests and run them with `zend.assertions=1`.
+
+Duplicate registrations, invalid parameter keys, alias cycles and merge
+conflicts still fail. Runtime checks are unchanged. Operations that require
+reflection, including `parametersFromEnv()`, can still load classes.
+
+Each builder keeps its own policy. A merge imports registrations without
+replaying assertions. Later registrations use the receiving builder's policy.
 
 ## Testing the Composition
 

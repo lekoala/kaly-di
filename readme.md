@@ -203,7 +203,9 @@ Kaly DI puts each check where its cost is reasonable:
 - **Checks that may autoload or reflect code the runtime might never use** (class
   existence, binding compatibility) use PHP `assert()`. They run in
   development (`zend.assertions = 1`) and are disabled in production
-  (`zend.assertions = -1`), so production never visits services it does not use.
+  (`zend.assertions = -1`). Use `Definitions::create(eagerAssertions: false)`
+  to [skip registration assertions](docs/definitions.md#eager-registration-assertions)
+  for one builder while keeping application assertions enabled.
 - **The composition is validated by its tests.** There is no ahead-of-time graph
   audit: Kaly resolves only what is actually used. Build each real configuration and
   resolve its real entry points instead:

@@ -55,14 +55,14 @@
             "final"
         ],
         "methods": {
-            "__construct": "public function __construct()",
+            "__construct": "public function __construct(bool $eagerAssertions = true)",
             "alias": "public function alias(string $alias, string $target): Kaly\\Di\\Definitions",
             "aliasFor": "public function aliasFor(string $id): ?string",
             "bind": "public function bind(string $abstract, string $concrete, array $parameters = []): Kaly\\Di\\Definitions // @param class-string $concrete; @param array<string,mixed> $parameters",
             "bindConvention": "public function bindConvention(string $from, string $to): Kaly\\Di\\Definitions",
             "callback": "public function callback(string $id, Closure $fn, ?string $name = null): Kaly\\Di\\Definitions",
             "callbacksFor": "public function callbacksFor(string $id): array // @return array<string|int,Closure>",
-            "create": "public static function create(): Kaly\\Di\\Definitions",
+            "create": "public static function create(bool $eagerAssertions = true): Kaly\\Di\\Definitions",
             "createContainer": "public function createContainer(): Kaly\\Di\\Container",
             "defaults": "public function defaults(string $__id, mixed ...$params): Kaly\\Di\\Definitions",
             "definitionFor": "public function definitionFor(string $id): object|string|null // @return class-string|object|null",

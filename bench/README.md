@@ -52,7 +52,7 @@ ini settings, profiling extensions, GC state, `KALY_SRC`) differs.
 - Profiling scripts stay flat for compactness (`profile.php`, `create-ablation.php`, `analyze-profile.php`, `call-tree.php`) and are optional; they require a separately installed zendtop (`bin/zendtop` and its extension), never a production dependency.
 - `reports/runtime-investigation.md` — initial investigation report and historical reference.
 - `reports/optimization-cumulative.md` — PR1–PR2 cumulative results and residual metadata observations.
-- `results/` — versioned reference result JSON files (`baseline-0.7.1.json`, `baseline-0.7.1-pr2.json`).
+- `results/` — versioned reference result JSON files (`baseline-0.7.1.json`, `baseline-0.7.1-pr2.json`, `baseline-0.7.2.json`).
 
 ## Optional zendtop profiling
 

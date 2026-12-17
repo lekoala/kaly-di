@@ -2,7 +2,6 @@
 
 # Not part of the distributed package
 /.github export-ignore
-/docs export-ignore
 /tests export-ignore
 /tools export-ignore
 /bench export-ignore

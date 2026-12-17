@@ -1,5 +1,18 @@
 # Upgrade guide
 
+## 0.8.0
+
+### Per-builder eager registration assertions
+
+`new Definitions()` and `Definitions::create()` now accept an optional
+`eagerAssertions` flag. Valid configurations need no migration: the default
+`true` preserves the existing registration checks.
+
+Because the first argument is now that boolean flag, legacy definition arrays
+fail with a native `TypeError` instead of the 0.7.x `DefinitionException`
+migration message. They remain removed: use `bind()`, `instance()`, `factory()`
+and `alias()` explicitly.
+
 ## 0.7.0
 
 This release removes several ambiguous forms before the public API is frozen.
@@ -7,7 +20,7 @@ This release removes several ambiguous forms before the public API is frozen.
 ### Explicit service registration replaces `set()`
 
 `set()` and definition arrays passed to `Definitions::create()` or
-`new Container()` are removed. Choose the registration operation explicitly:
+`new Definitions()` are removed. Choose the registration operation explicitly:
 
 ```php
 // Before
@@ -27,9 +40,10 @@ now be explicit definitions, other aliases, autowirable concrete classes,
 convention-backed services, or definitions registered later.
 
 PHP silently ignores extra positional arguments passed to user-defined methods.
-Obsolete calls such as `new Definitions($entries)` and
-`Definitions::create($entries)` therefore throw an explicit migration error
-instead of producing an empty builder. Removed positional `rebind()` options
+In 0.7.x, obsolete calls such as `new Definitions($entries)` and
+`Definitions::create($entries)` throw an explicit migration error instead of
+producing an empty builder; since 0.8.0 they raise the native `TypeError`
+described above. Removed positional `rebind()` options
 are rejected explicitly for the same reason.
 
 ### `Literal` marks closure-valued constructor parameters

@@ -49,7 +49,6 @@
     "archive": {
         "exclude": [
             "/.github",
-            "/docs",
             "/tests",
             "/tools",
             "/bench",

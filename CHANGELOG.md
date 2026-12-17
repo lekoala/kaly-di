@@ -2,12 +2,33 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.8.0]
 
-- Add `eagerAssertions` to `new Definitions()` and `Definitions::create()`.
-  Set it to `false` to skip optional registration assertions for one builder.
-  The default preserves existing checks. Legacy configuration arrays now
-  raise `TypeError` instead of `DefinitionException` on these two entry points.
+### Breaking
+
+- Legacy definition arrays passed to `new Definitions()` or `Definitions::create()` now raise a native
+  `TypeError` instead of `DefinitionException`, because the first parameter is the new boolean
+  `eagerAssertions` flag. This only affects a form already removed in 0.7.0; valid configurations are unchanged.
+
+### Added
+
+- `eagerAssertions` on `new Definitions()` and `Definitions::create()`. Set it to `false` to skip optional
+  registration assertions for one builder while keeping PHP assertions enabled elsewhere. The default `true`
+  preserves existing checks; a merge imports registrations without replaying them and keeps the receiving
+  builder's policy for later registrations.
+- Autoload and alias-chain benchmark suites, including a clean production baseline for 0.7.2 and metadata that
+  records the exact source tree executed through `KALY_SRC`.
+
+### Performance
+
+- Service lookup reuses canonical cached instances before definition, convention or autowiring checks, avoids
+  duplicate reflection during autowiring checks, skips the extra callback hierarchy lookup when an id has no
+  specific callbacks, and treats exact self-bindings as compatible without an extra type lookup.
+
+### Fixed
+
+- Composer and git archives ship `docs/` again, so the distributed package carries the usage documentation
+  referenced by the readme.
 
 ## [0.7.2]
 

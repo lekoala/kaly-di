@@ -143,6 +143,13 @@ final class ReflectionCache
         return self::tryReflection($class)?->isInstantiable() ?? false;
     }
 
+    /** @param class-string $class */
+    public static function hasAncestor(string $class, string $id): bool
+    {
+        $hierarchy = self::classHierarchy($class);
+        return in_array($id, $hierarchy['interfaces'], true) || in_array($id, $hierarchy['parents'], true);
+    }
+
     /**
      * Clear all caches (useful for testing)
      */

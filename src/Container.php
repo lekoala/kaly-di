@@ -233,10 +233,13 @@ final class Container implements ContainerInterface
             if ($class === null) {
                 return null;
             }
-            if (!$this->definitions->has($class)) {
+            if (array_key_exists($class, $this->instances)) {
+                return $class;
+            }
+            if ($class === $id || !$this->definitions->has($class)) {
                 // Conventions only apply to existing interfaces; concrete classes
                 // keep the autowiring path below untouched.
-                if (ConventionRule::matches($this->definitions, $class) || self::isAutowirable($class)) {
+                if (ConventionRule::matches($this->definitions, $class) || DefinitionGuard::isAutowirable($class)) {
                     return $class;
                 }
                 return null;
@@ -257,25 +260,6 @@ final class Container implements ContainerInterface
         }
         $seen[$canonical] = true;
         return $this->locateEntry($target, $seen) !== null ? $canonical : null;
-    }
-
-    /**
-     * Never auto-wire the container internals (the container, matched with
-     * is_a() so a class_alias() spelling of its final name is covered too,
-     * or Definitions) nor internal PHP classes, which are values or
-     * resources rather than services.
-     *
-     * @param class-string $class
-     */
-    private static function isAutowirable(string $class): bool
-    {
-        if (is_a($class, self::class, true) || $class === Definitions::class) {
-            return false;
-        }
-        if (!ReflectionCache::isInstantiable($class)) {
-            return false;
-        }
-        return !ReflectionCache::reflection($class)[0]->isInternal();
     }
 
     /**
@@ -505,12 +489,9 @@ final class Container implements ContainerInterface
         $callbacks = $this->definitions->callbacksForClass($instanceClass);
 
         // Id-specific callbacks unless the id is already covered by the hierarchy
-        if ($id !== $instanceClass) {
-            $hierarchy = ReflectionCache::classHierarchy($instanceClass);
-            $covered = in_array($id, $hierarchy['interfaces'], true) || in_array($id, $hierarchy['parents'], true);
-            if (!$covered) {
-                $callbacks = [...$callbacks, ...array_values($this->definitions->callbacksFor($id))];
-            }
+        $specific = $id === $instanceClass ? [] : $this->definitions->callbacksFor($id);
+        if ($specific !== [] && !ReflectionCache::hasAncestor($instanceClass, $id)) {
+            $callbacks = [...$callbacks, ...array_values($specific)];
         }
 
         foreach ($callbacks as $closure) {

@@ -15,6 +15,23 @@ use Closure;
 final class DefinitionGuard
 {
     /**
+     * Never auto-wire the container internals (the container, matched with
+     * is_a() so a class_alias() spelling of its final name is covered too,
+     * or Definitions) nor internal PHP classes, which are values or
+     * resources rather than services.
+     *
+     * @param class-string $class
+     */
+    public static function isAutowirable(string $class): bool
+    {
+        if (is_a($class, Container::class, true) || $class === Definitions::class) {
+            return false;
+        }
+        $reflection = ReflectionCache::tryReflection($class);
+        return $reflection !== null && $reflection->isInstantiable() && !$reflection->isInternal();
+    }
+
+    /**
      * A given id can only be owned once, whether by a value or by an alias.
      *
      * @param array<string,class-string|object> $values
@@ -179,7 +196,7 @@ final class DefinitionGuard
      */
     public static function isCompatibleReplacement(string $id, string|object $value): bool
     {
-        if (!self::isClassId($id)) {
+        if ($value === $id || !self::isClassId($id)) {
             return true;
         }
         return is_string($value) ? is_a($value, $id, true) : $value instanceof $id;

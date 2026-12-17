@@ -74,6 +74,27 @@ class ResolutionOnceTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
+    public function testExplicitIdsTakePriorityOverCachedCanonicalInstance(): void
+    {
+        require_once __DIR__ . '/fixtures/CanonicalAliasGlobals.php';
+        $class = \GlobalCanonicalAliasImplementation::class;
+        $alias = 'ResolutionOnceGlobalAlias';
+        if (!class_exists($alias, false)) {
+            class_alias($class, $alias);
+        }
+        $custom = new TestObject();
+        $container = Definitions::create()
+            ->instance($alias, $custom)
+            ->instance(strtolower($class), $custom)
+            ->createContainer();
+
+        $canonical = $container->get($class);
+        $this->assertNotSame($custom, $canonical);
+        $this->assertSame($custom, $container->get('\\' . $alias));
+        $this->assertSame($custom, $container->get(strtolower($class)));
+        $this->assertSame($canonical, $container->get(strtoupper($alias)));
+    }
+
     public function testMissingAndCircularAliasesKeepDistinctErrors(): void
     {
         $missing = Definitions::create()->alias('alias', 'missing')->createContainer();

@@ -75,3 +75,44 @@ KALY_SRC="$(pwd)/.tmp/investigation/ablations/all" php bench/run.php --samples=3
 ```
 
 Generated `.ztp` profiles, HTML flamegraphs and ablation copies are not versioned.
+
+## Autoload and unused bindings
+
+Run `php bench/autoload-suite.php --runs=3 --output=.tmp/autoload.json` with CLI OPcache installed.
+The suite generates a width-five tree of 500 services and up to 1,000 unused leaves
+in `.tmp/autoload-v1/`, one file per class. Every declared service binds to itself.
+Each sample starts a PHP process, resolves the tree, drops the container and definitions,
+then repeats with new definitions and a new container in the same process.
+
+The 32 configurations cross on-demand loading and explicit preloading with 0, 100,
+500 or 1,000 unused declarations, assertions (1 or -1) and CLI OPcache (1 or 0).
+Preloading here means calling class_exists before composition. The child records
+that time separately. OPcache file update protection is disabled for generated files.
+Each process starts independently, so this does not model a shared warm FPM cache.
+
+Compare definitions with assertions on and off in the preloaded case to estimate
+validation overhead. Compare against on-demand loading to see how much work moves
+between registration and resolution. Timings exclude process startup, Composer
+bootstrap and fixture counters. Calls and class counts cover fixture classes only.
+Retained bytes are the change in PHP memory usage since before preloading, after
+releasing each graph, including loaded library code, caches and measurement overhead.
+The suite checks loading counts and root identity even with assertions disabled.
+The JSON contains child samples and per-cycle medians. Configuration keys describe
+child settings while the metadata describes the parent.
+
+## Alias chains
+
+Run `php -d zend.assertions=-1 bench/alias-chain.php` to measure container creation
+and first resolution through 0 to 128 aliases. Registration is outside the timer.
+Each length checks identity with the original instance.
+
+## Production lookup comparison
+
+`results/baseline-0.7.2.json` records the clean 0.7.2 tag with assertions disabled.
+The earlier 0.7.1 reports used assertions enabled. Reproduce the production comparison
+on the same machine with the following commands.
+
+```sh
+php -d zend.assertions=-1 -d opcache.enable_cli=1 bench/run.php --output=.tmp/after.json
+php bench/compare.php bench/results/baseline-0.7.2.json .tmp/after.json
+```

@@ -267,8 +267,10 @@ final class Definitions
      */
     public function aliasFor(string $id): ?string
     {
-        $id = DefinitionGuard::normalizeId($id);
-        return $this->aliases[$id] ?? null;
+        if ($this->aliases === []) {
+            return null;
+        }
+        return $this->aliases[DefinitionGuard::normalizeId($id)] ?? null;
     }
 
     /**
@@ -351,7 +353,7 @@ final class Definitions
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $abstract);
         assert(class_exists($concrete), "Class `{$concrete}` does not exist");
         assert(
-            !DefinitionGuard::isClassId($abstract) || is_a($concrete, $abstract, true),
+            DefinitionGuard::isCompatibleReplacement($abstract, $concrete),
             "Class `{$concrete}` does not implement `{$abstract}`",
         );
         $this->values[$abstract] = $concrete;

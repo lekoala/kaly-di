@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Kaly\Di\Definitions;
+
+require_once __DIR__ . '/autoload.php';
 require __DIR__ . '/lib.php';
 
 $options = getopt('', ['runs:', 'output:']);
@@ -27,7 +30,12 @@ for ($i = 0; $i < 1500; $i++) {
 }
 
 $data = ['meta' => bench_meta($runs, ['mode' => 'autoload', 'used' => 500])];
-foreach ([[1, 1], [1, 0], [-1, 1], [-1, 0]] as [$assertions, $eager]) {
+// Older versions only support the default registration policy.
+$parameters = (new ReflectionMethod(Definitions::class, 'create'))->getParameters();
+$supportsEager = ($parameters[0] ?? null)?->getName() === 'eagerAssertions';
+$data['meta']['supports_eager_assertions'] = $supportsEager;
+$policies = $supportsEager ? [[1, 1], [1, 0], [-1, 1], [-1, 0]] : [[1, 1], [-1, 1]];
+foreach ($policies as [$assertions, $eager]) {
     foreach ([0, 1] as $opcache) {
         foreach ([0, 100, 500, 1000] as $unused) {
             foreach (['autoload', 'preloaded'] as $mode) {
@@ -38,7 +46,7 @@ foreach ([[1, 1], [1, 0], [-1, 1], [-1, 0]] as [$assertions, $eager]) {
                         PHP_BINARY, '-d', "zend.assertions=$assertions", '-d', "opcache.enable_cli=$opcache",
                         '-d', 'opcache.file_update_protection=0',
                         __DIR__ . '/autoload-process.php', $directory, $mode, (string) $unused, (string) $eager,
-                    ]);
+                    ], ['KALY_SRC' => $data['meta']['kaly_src'] ?? '']);
                     if ($child['exit_code'] !== 0) {
                         throw new RuntimeException("$key: " . $child['stderr']);
                     }
@@ -60,4 +68,5 @@ foreach ([[1, 1], [1, 0], [-1, 1], [-1, 0]] as [$assertions, $eager]) {
     }
 }
 bench_write_json($output, $data);
-echo "Verified 64 configurations x $runs processes x 2 cycles. Wrote $output\n";
+$count = count($data['samples']);
+echo "Verified $count configurations x $runs processes x 2 cycles. Wrote $output\n";

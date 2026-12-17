@@ -84,6 +84,11 @@ in `.tmp/autoload-v1/`, one file per class. Every declared service binds to itse
 Each sample starts a PHP process, resolves the tree, drops the container and definitions,
 then repeats with new definitions and a new container in the same process.
 
+Set `KALY_SRC` to an alternate source directory to measure another implementation.
+Each child verifies the loaded `Definitions.php` after timing. Versions without
+the `eagerAssertions` parameter run only the 32 default-policy configurations
+(`eager1`) and report `supports_eager_assertions: false` in the metadata.
+
 The 64 configurations cross on-demand loading and explicit preloading with 0, 100,
 500 or 1,000 unused declarations, PHP assertions (1 or -1), builder
 `eagerAssertions` (1 or 0) and CLI OPcache (1 or 0). Compare `eager1` and

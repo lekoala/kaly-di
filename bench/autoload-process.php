@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Kaly\Di\Definitions;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
+require_once __DIR__ . '/autoload.php';
 
 [, $directory, $mode, $unused, $eager] = $argv;
 $count = 500 + (int) $unused;
@@ -34,7 +34,7 @@ $result['preload_classes'] = $loaded();
 foreach (['fresh', 'reused'] as $cycle) {
     $before = $calls;
     $start = hrtime(true);
-    $definitions = Definitions::create(eagerAssertions: (bool) $eager);
+    $definitions = $eager === '1' ? Definitions::create() : Definitions::create(eagerAssertions: false);
     foreach ($ids as $id) {
         $definitions->bind($id, $id);
     }
@@ -62,5 +62,12 @@ foreach (['fresh', 'reused'] as $cycle) {
     unset($root, $container, $definitions);
     $row['retained_bytes'] = memory_get_usage() - $startMemory;
     $result[$cycle] = $row;
+}
+// Check provenance after timing so reflection cannot warm the first cycle.
+if (is_string($kalySrc) && $kalySrc !== '') {
+    $expectedFile = realpath($kalySrc . '/Definitions.php');
+    if ($expectedFile === false || (new ReflectionClass(Definitions::class))->getFileName() !== $expectedFile) {
+        throw new RuntimeException("Definitions was not loaded from KALY_SRC ($kalySrc)");
+    }
 }
 echo json_encode($result, JSON_THROW_ON_ERROR);

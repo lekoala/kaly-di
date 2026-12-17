@@ -38,7 +38,7 @@ foreach ([1, -1] as $assertions) {
                         PHP_BINARY, '-d', "zend.assertions=$assertions", '-d', "opcache.enable_cli=$opcache",
                         '-d', 'opcache.file_update_protection=0',
                         __DIR__ . '/autoload-process.php', $directory, $mode, (string) $unused,
-                    ]);
+                    ], ['KALY_SRC' => $data['meta']['kaly_src'] ?? '']);
                     if ($child['exit_code'] !== 0) {
                         throw new RuntimeException("$key: " . $child['stderr']);
                     }

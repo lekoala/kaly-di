@@ -27,17 +27,17 @@ for ($i = 0; $i < 1500; $i++) {
 }
 
 $data = ['meta' => bench_meta($runs, ['mode' => 'autoload', 'used' => 500])];
-foreach ([1, -1] as $assertions) {
+foreach ([[1, 1], [1, 0], [-1, 1], [-1, 0]] as [$assertions, $eager]) {
     foreach ([0, 1] as $opcache) {
         foreach ([0, 100, 500, 1000] as $unused) {
             foreach (['autoload', 'preloaded'] as $mode) {
-                $key = "assert{$assertions}_opcache{$opcache}_{$mode}_unused{$unused}";
+                $key = "assert{$assertions}_eager{$eager}_opcache{$opcache}_{$mode}_unused{$unused}";
                 $samples = [];
                 for ($i = 0; $i < $runs; $i++) {
                     $child = bench_capture_process([
                         PHP_BINARY, '-d', "zend.assertions=$assertions", '-d', "opcache.enable_cli=$opcache",
                         '-d', 'opcache.file_update_protection=0',
-                        __DIR__ . '/autoload-process.php', $directory, $mode, (string) $unused,
+                        __DIR__ . '/autoload-process.php', $directory, $mode, (string) $unused, (string) $eager,
                     ]);
                     if ($child['exit_code'] !== 0) {
                         throw new RuntimeException("$key: " . $child['stderr']);
@@ -60,4 +60,4 @@ foreach ([1, -1] as $assertions) {
     }
 }
 bench_write_json($output, $data);
-echo "Verified 32 configurations x $runs processes x 2 cycles. Wrote $output\n";
+echo "Verified 64 configurations x $runs processes x 2 cycles. Wrote $output\n";

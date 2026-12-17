@@ -84,8 +84,17 @@ in `.tmp/autoload-v1/`, one file per class. Every declared service binds to itse
 Each sample starts a PHP process, resolves the tree, drops the container and definitions,
 then repeats with new definitions and a new container in the same process.
 
-The 32 configurations cross on-demand loading and explicit preloading with 0, 100,
-500 or 1,000 unused declarations, assertions (1 or -1) and CLI OPcache (1 or 0).
+Set `KALY_SRC` to an alternate source directory to measure another implementation.
+Each child verifies the loaded `Definitions.php` after timing. Versions without
+the `eagerAssertions` parameter run only the 32 default-policy configurations
+(`eager1`) and report `supports_eager_assertions: false` in the metadata.
+
+The 64 configurations cross on-demand loading and explicit preloading with 0, 100,
+500 or 1,000 unused declarations, PHP assertions (1 or -1), builder
+`eagerAssertions` (1 or 0) and CLI OPcache (1 or 0). Compare `eager1` and
+`eager0` with `assert1` to isolate the builder option. With `assert-1` both
+policies must load the same classes. Each sample's `cycle_ns` sums registration,
+container construction and first resolution before computing medians.
 Preloading here means calling class_exists before composition. The child records
 that time separately. OPcache file update protection is disabled for generated files.
 Each process starts independently, so this does not model a shared warm FPM cache.

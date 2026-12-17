@@ -97,34 +97,35 @@ final class Definitions
 
     /**
      * Create an empty definitions builder.
+     * Set eagerAssertions to false to skip optional registration checks
+     * that can autoload unused services. PHP must enable assertions to run them.
      *
      * Use the explicit registration methods instead of heterogeneous maps:
      * bind(), instance(), factory() and alias() each have one meaning.
      */
-    public function __construct()
-    {
-        if (func_num_args() > 0) {
-            throw new DefinitionException(
-                'Definition arrays are no longer supported: use bind(), instance(), factory() and alias() to register entries explicitly.',
-            );
+    public function __construct(
+        private readonly bool $eagerAssertions = true,
+    ) {
+        if (func_num_args() > 1) {
+            throw new DefinitionException('Only the optional eagerAssertions flag is accepted.');
         }
     }
 
     /**
      * Pre PHP 8.4 helper for a better syntax.
      */
-    public static function create(): self
+    public static function create(bool $eagerAssertions = true): self
     {
-        if (func_num_args() > 0) {
-            throw new DefinitionException(
-                'Definition arrays are no longer supported: use bind(), instance(), factory() and alias() to register entries explicitly.',
-            );
+        if (func_num_args() > 1) {
+            throw new DefinitionException('Only the optional eagerAssertions flag is accepted.');
         }
-        return new self();
+        return new self($eagerAssertions);
     }
 
     /**
      * Merge another Definitions object into this one.
+     * The receiving builder keeps its assertion policy. Registrations are
+     * imported without replaying their optional checks.
      *
      * Merging is additive, atomic and strict: service definitions, aliases,
      * identically named parameters, identically named callbacks and duplicate
@@ -161,24 +162,12 @@ final class Definitions
             }
         }
 
-        if ($collisions !== [] || $parameterConflicts !== [] || $callbackConflicts !== [] || $duplicateFroms !== []) {
-            $sections = [];
-            foreach ([
-                'Service ids already defined' => $collisions,
-                'Parameters already defined' => $parameterConflicts,
-                'Callbacks already defined' => $callbackConflicts,
-                'Conventions already defined' => $duplicateFroms,
-            ] as $title => $conflicts) {
-                if ($conflicts !== []) {
-                    sort($conflicts);
-                    $sections[] = "{$title}:\n- " . implode("\n- ", $conflicts);
-                }
-            }
-            throw new DefinitionException(
-                "Cannot merge definitions because conflicts were found (use rebind() or remove() for intentional replacements):\n"
-                    . implode("\n", $sections),
-            );
-        }
+        DefinitionGuard::assertNoMergeConflicts([
+            'Service ids already defined' => $collisions,
+            'Parameters already defined' => $parameterConflicts,
+            'Callbacks already defined' => $callbackConflicts,
+            'Conventions already defined' => $duplicateFroms,
+        ]);
 
         // Build the whole result first: AliasValidator can still reject the
         // combined graph, and a failed merge must leave this object untouched.
@@ -307,10 +296,10 @@ final class Definitions
      */
     public function instance(string $id, object $instance): self
     {
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $id);
         assert(
-            DefinitionGuard::isCompatibleReplacement($id, $instance),
+            !$this->eagerAssertions || DefinitionGuard::isCompatibleReplacement($id, $instance),
             DefinitionGuard::replacementMismatch($id, $instance),
         );
         $this->values[$id] = $instance;
@@ -330,7 +319,7 @@ final class Definitions
      */
     public function factory(string $id, Closure $factory): self
     {
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $id);
         $this->values[$id] = new FactoryDefinition($factory);
         return $this;
@@ -349,11 +338,11 @@ final class Definitions
     public function bind(string $abstract, string $concrete, array $parameters = []): self
     {
         $parameters = self::namedParameters($parameters);
-        $abstract = self::writableId($abstract);
+        $abstract = $this->writableId($abstract);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $abstract);
-        assert(class_exists($concrete), "Class `{$concrete}` does not exist");
+        assert(!$this->eagerAssertions || class_exists($concrete), "Class `{$concrete}` does not exist");
         assert(
-            DefinitionGuard::isCompatibleReplacement($abstract, $concrete),
+            !$this->eagerAssertions || DefinitionGuard::isCompatibleReplacement($abstract, $concrete),
             "Class `{$concrete}` does not implement `{$abstract}`",
         );
         $this->values[$abstract] = $concrete;
@@ -446,8 +435,8 @@ final class Definitions
      */
     public function alias(string $alias, string $target): self
     {
-        $alias = self::writableId($alias);
-        $target = self::writableId($target);
+        $alias = $this->writableId($alias);
+        $target = $this->writableId($target);
         DefinitionGuard::assertNotDefined($this->values, $this->aliases, $alias);
         AliasValidator::assertHasNoOwnConfiguration($alias, $this->parameters, $this->callbacks);
         if (AliasValidator::wouldCycle($this->aliases, $alias, $target)) {
@@ -479,17 +468,20 @@ final class Definitions
                 'rebind() no longer accepts expected or resetConfiguration arguments: express preconditions in PHP and use remove() before a clean re-registration.',
             );
         }
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         if (!array_key_exists($id, $this->values)) {
             throw new DefinitionException(
                 "Cannot rebind `{$id}`: no existing definition was found. Define it first with bind(), instance() or factory().",
             );
         }
         if (is_string($implementation)) {
-            assert(class_exists($implementation), "Class `{$implementation}` does not exist");
+            assert(
+                !$this->eagerAssertions || class_exists($implementation),
+                "Class `{$implementation}` does not exist",
+            );
         }
         assert(
-            DefinitionGuard::isCompatibleReplacement($id, $implementation),
+            !$this->eagerAssertions || DefinitionGuard::isCompatibleReplacement($id, $implementation),
             DefinitionGuard::replacementMismatch($id, $implementation),
         );
 
@@ -507,7 +499,7 @@ final class Definitions
      */
     public function remove(string $id): self
     {
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         $exists =
             array_key_exists($id, $this->values)
             || array_key_exists($id, $this->aliases)
@@ -530,7 +522,7 @@ final class Definitions
      */
     public function parameter(string $id, string $name, mixed $value): self
     {
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
         $this->parameters[$id][$name] = $value;
         return $this;
@@ -562,7 +554,7 @@ final class Definitions
         if ($params === []) {
             return $this;
         }
-        $id = self::writableId($__id);
+        $id = $this->writableId($__id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
         $this->parameters[$id] = ($this->parameters[$id] ?? []) + $params;
         return $this;
@@ -583,7 +575,7 @@ final class Definitions
      */
     public function parametersFromEnv(string $class, string $prefix, #[\SensitiveParameter] ?array $env = null): self
     {
-        DefinitionGuard::assertNotAlias($this->aliases, self::writableId($class));
+        DefinitionGuard::assertNotAlias($this->aliases, $this->writableId($class));
         foreach (EnvParameters::map($class, $prefix, $env) as $name => $value) {
             $this->parameter($class, (string) $name, $value);
         }
@@ -633,7 +625,7 @@ final class Definitions
      */
     public function callback(string $id, Closure $fn, ?string $name = null): self
     {
-        $id = self::writableId($id);
+        $id = $this->writableId($id);
         DefinitionGuard::assertNotAlias($this->aliases, $id);
         // Use a stable key so merging definitions never renumbers callbacks. The
         // prefix keeps it apart from explicit names such as "5".
@@ -731,11 +723,11 @@ final class Definitions
      * Normalize an id before storing anything under it. A class id must be
      * written as declared: checked in development only, since it may autoload.
      */
-    private static function writableId(string $id): string
+    private function writableId(string $id): string
     {
         $id = DefinitionGuard::normalizeId($id);
         assert(
-            DefinitionGuard::isCanonicalId($id),
+            !$this->eagerAssertions || DefinitionGuard::isCanonicalId($id),
             "Id `{$id}` names a class with a different case: use its declared name (`Foo::class`).",
         );
         return $id;

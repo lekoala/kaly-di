@@ -6,7 +6,7 @@ use Kaly\Di\Definitions;
 
 require_once __DIR__ . '/autoload.php';
 
-[, $directory, $mode, $unused] = $argv;
+[, $directory, $mode, $unused, $eager] = $argv;
 $count = 500 + (int) $unused;
 $assertions = (int) ini_get('zend.assertions') === 1;
 $calls = 0;
@@ -34,7 +34,7 @@ $result['preload_classes'] = $loaded();
 foreach (['fresh', 'reused'] as $cycle) {
     $before = $calls;
     $start = hrtime(true);
-    $definitions = Definitions::create();
+    $definitions = $eager === '1' ? Definitions::create() : Definitions::create(eagerAssertions: false);
     foreach ($ids as $id) {
         $definitions->bind($id, $id);
     }
@@ -48,9 +48,10 @@ foreach (['fresh', 'reused'] as $cycle) {
     $root = $container->get($ids[0]);
     $row['resolution_ns'] = hrtime(true) - $built;
     $row['build_ns'] = $built - $start;
+    $row['cycle_ns'] = $row['definitions_ns'] + $row['build_ns'] + $row['resolution_ns'];
     $row['resolution_calls'] = $calls - $before;
     $row['classes_after_resolution'] = $loaded();
-    $loadAll = $mode === 'preloaded' || $assertions;
+    $loadAll = $mode === 'preloaded' || ($assertions && $eager === '1');
     $expected = $loadAll ? $count : 500;
     $atBind = $cycle === 'reused' ? $expected : ($loadAll ? $count : 0);
     if ($result['preload_classes'] !== ($mode === 'preloaded' ? $count : 0)

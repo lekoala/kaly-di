@@ -31,6 +31,24 @@ final class DefinitionGuard
         return $reflection !== null && $reflection->isInstantiable() && !$reflection->isInternal();
     }
 
+    /** @param array<string,list<string>> $groups */
+    public static function assertNoMergeConflicts(array $groups): void
+    {
+        $sections = [];
+        foreach ($groups as $title => $conflicts) {
+            if ($conflicts !== []) {
+                sort($conflicts);
+                $sections[] = "{$title}:\n- " . implode("\n- ", $conflicts);
+            }
+        }
+        if ($sections !== []) {
+            throw new DefinitionException(
+                "Cannot merge definitions because conflicts were found (use rebind() or remove() for intentional replacements):\n"
+                    . implode("\n", $sections),
+            );
+        }
+    }
+
     /**
      * A given id can only be owned once, whether by a value or by an alias.
      *

@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+- Add `eagerAssertions` to `new Definitions()` and `Definitions::create()`.
+  Set it to `false` to skip optional registration assertions for one builder.
+  The default preserves existing checks. Legacy configuration arrays now
+  raise `TypeError` instead of `DefinitionException` on these two entry points.
+
 ## [0.7.2]
 
 ### Performance

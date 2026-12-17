@@ -302,7 +302,7 @@ Ids have one canonical form, applied both when registering (`bind()`, `instance(
 - `get('foo')` resolves to the definition and shared instance of `Foo` (PHP class
   names are case-insensitive);
 - definitions must name a class as declared. Writing a namespaced class id with a
-  different case (`'app\foo'`) fails an assertion in development: use `Foo::class`.
+  different case (`'app\foo'`) fails an assertion with eager registration assertions enabled: use `Foo::class`.
   A short id such as `'closure'` stays a free custom id, matched exactly.
 
 An entry registered under a class or an interface (its exact declared name) must
@@ -408,7 +408,8 @@ Kaly DI separates two kinds of checks:
 - **Checks that may autoload or reflect code the runtime might never use** (class
   existence, binding compatibility) use PHP `assert()`. They give feedback during
   development (`zend.assertions = 1`) and cost nothing in production
-  (`zend.assertions = -1`), so production never visits services it does not use.
+  (`zend.assertions = -1`). Each builder can also opt out of
+  [eager registration assertions](definitions.md#eager-registration-assertions).
 
 A missing id still throws a `ReferenceNotFoundException` at resolution time.
 

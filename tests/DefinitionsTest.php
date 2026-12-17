@@ -36,16 +36,14 @@ class DefinitionsTest extends TestCase
 {
     public function testConstructorRejectsLegacyDefinitionArrays(): void
     {
-        $this->expectException(DefinitionException::class);
-        $this->expectExceptionMessage('Definition arrays are no longer supported');
+        $this->expectException(\TypeError::class);
 
         new Definitions(['service' => TestObject::class]);
     }
 
     public function testCreateRejectsLegacyDefinitionArrays(): void
     {
-        $this->expectException(DefinitionException::class);
-        $this->expectExceptionMessage('Definition arrays are no longer supported');
+        $this->expectException(\TypeError::class);
 
         Definitions::create(['service' => TestObject::class]);
     }

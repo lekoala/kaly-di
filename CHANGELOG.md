@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.8.1]
+
+### Performance
+
+- Speed up `Container::get()` and `Container::has()` for shared services and resolved aliases,
+  especially in long-running workers.
+- Reduce repeated lookups, identifier normalization and reflection cache reads during first
+  resolution. Skip unnecessary constructor parameter merges while preserving override order.
+
+### Added
+
+- Development benchmarks for worker startup, repeated service lookups and direct access to
+  injected services, plus an optional comparison with generated factories and compiled Symfony DI.
+
 ## [0.8.0]
 
 ### Breaking

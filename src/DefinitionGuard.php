@@ -15,16 +15,14 @@ use Closure;
 final class DefinitionGuard
 {
     /**
-     * Never auto-wire the container internals (the container, matched with
-     * is_a() so a class_alias() spelling of its final name is covered too,
-     * or Definitions) nor internal PHP classes, which are values or
-     * resources rather than services.
+     * The caller has already resolved aliases and casing with canonicalName().
+     * Both container internals are final, so comparing declared names suffices.
      *
-     * @param class-string $class
+     * @param class-string $class The declared name of a loaded class.
      */
     public static function isAutowirable(string $class): bool
     {
-        if (is_a($class, Container::class, true) || $class === Definitions::class) {
+        if ($class === Container::class || $class === Definitions::class) {
             return false;
         }
         $reflection = ReflectionCache::tryReflection($class);
@@ -92,9 +90,7 @@ final class DefinitionGuard
      * Keys are ordered least to most specific: the class as declared, the
      * binding target as written (a class_alias() or case variant of the class
      * keeps its own configuration), then the service id. A repeated key is
-     * kept at its most specific position, so the service id always wins. When
-     * nothing is configured at all, the key handling is skipped entirely: the
-     * hot resolution path stays free of it.
+     * kept at its most specific position, so the service id always wins.
      *
      * @param array<string,array<string,mixed>> $parameters
      * @return array<string,mixed>
@@ -105,35 +101,17 @@ final class DefinitionGuard
         string $id,
         ?string $target = null,
     ): array {
-        if ($parameters === []) {
-            return [];
-        }
-
         $id = self::normalizeId($id);
-        $target = $target !== null ? self::normalizeId($target) : null;
-
-        if (
-            !array_key_exists($class, $parameters)
-            && !array_key_exists($id, $parameters)
-            && ($target === null || !array_key_exists($target, $parameters))
-        ) {
-            return [];
+        $target = $target === null || $target === $class ? null : self::normalizeId($target);
+        if ($class === $id && $target === null) {
+            return $parameters[$id] ?? [];
         }
 
-        $keys = [];
-        if ($class !== $target && $class !== $id) {
-            $keys[] = $class;
+        $configured = $class !== $id && $class !== $target ? $parameters[$class] ?? [] : [];
+        if ($target !== null && $target !== $id && array_key_exists($target, $parameters)) {
+            $configured = array_replace($configured, $parameters[$target]);
         }
-        if ($target !== null && $target !== $id) {
-            $keys[] = $target;
-        }
-        $keys[] = $id;
-
-        $configured = [];
-        foreach ($keys as $key) {
-            $configured = array_replace($configured, $parameters[$key] ?? []);
-        }
-        return $configured;
+        return array_key_exists($id, $parameters) ? array_replace($configured, $parameters[$id]) : $configured;
     }
 
     /**

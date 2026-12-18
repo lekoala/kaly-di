@@ -125,3 +125,57 @@ on the same machine with the following commands.
 php -d zend.assertions=-1 -d opcache.enable_cli=1 bench/run.php --output=.tmp/after.json
 php bench/compare.php bench/results/baseline-0.7.2.json .tmp/after.json
 ```
+
+## Semi-compiled constructors (experiment)
+
+```sh
+# Optional real Symfony baselines, isolated from the project's dependencies.
+mkdir -p .tmp/semi-compiled
+composer require --working-dir=.tmp/semi-compiled --no-plugins --no-scripts symfony/dependency-injection
+
+php -d zend.assertions=-1 -d opcache.enable_cli=1 -d opcache.file_update_protection=0 \
+  bench/semi-compiled.php --samples=11 --output=.tmp/semi-compiled/results.json
+```
+
+The runner uses the autowire and realistic fixtures. Each operation creates a
+container, resolves the root once and releases it. `warm` reuses definitions and
+reflection metadata. `cold` clears Kaly's reflection cache before timing. `fresh`
+also builds definitions inside the timer. Classes and generated PHP are already
+loaded. Manual PHP and the compiled Symfony containers have no Kaly setup and
+are timed once as references. Symfony exposes either every service or only
+the root and expresses the fixtures' simple factories as direct constructors.
+
+`factories` registers generated closures using stock Kaly. `dispatch` keeps the
+original definitions and tries a generated constructor after binding resolution
+when no parameters are configured. `indexed` also recognizes exact concrete
+class names during lookup after checking for explicit definitions. Both run in
+separate processes using patched copies of Container under `.tmp/semi-compiled/`.
+The generator understands these fixtures only. Error diagnostics and equivalence
+for arbitrary application definitions are outside this experiment.
+
+## Worker lifetime
+
+```sh
+php -d zend.assertions=-1 -d opcache.enable_cli=1 bench/worker.php --samples=9 --output=.tmp/worker.json
+```
+
+This standalone runner uses the mixed 50-object graph. It runs stock Kaly or
+`KALY_SRC`. If the optional public Symfony dump from the semi-compiled experiment
+is already present, the runner also loads it. Rebuild that reference after a fixture
+change. The worker benchmark itself never generates a container.
+
+- **Cold process** starts a CLI child per sample. Wall time includes PHP startup,
+  output and shutdown. Inside the child, bootstrap loads Composer and the shared
+  file containing all fixtures. Initialization loads the implementation, creates
+  the container and resolves C0. Ready time covers both phases from script entry.
+- **Warm process** times fresh definitions, a new container and root resolution
+  per task with code and metadata loaded (`init`). The separate `extra` timer
+  measures the first get of C0 after both its subtrees and shared clock are ready.
+- **Populated container** holds one container across 100,000 calls per sample
+  for each of get and has on C2 and its resolved alias I2. The retained byte
+  delta measures a separate 100,000 iterations of all four calls after warmup.
+- **Direct access** reads the injected C2 property on a consumer. This includes
+  loop overhead and no business logic. Identity checks run outside the timers.
+
+A new container in the same CLI process still benefits from static metadata.
+It does not reproduce the lifecycle of separate PHP-FPM requests.

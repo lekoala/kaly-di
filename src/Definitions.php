@@ -611,6 +611,9 @@ final class Definitions
      */
     public function allParametersFor(string $class, string $id, ?string $target = null): array
     {
+        if ($this->parameters === []) {
+            return [];
+        }
         return DefinitionGuard::mergeConfiguredParameters($this->parameters, $class, $id, $target);
     }
 

@@ -328,6 +328,24 @@ class DefinitionsTest extends TestCase
         $this->assertSame('id', $same['shared']);
     }
 
+    public function testRepeatedParameterOwnersKeepTheirMostSpecificPosition(): void
+    {
+        $definitions = Definitions::create()
+            ->parameters(TestObject::class, first: 1, shared: 'class')
+            ->parameters('target', second: 2, shared: 'target')
+            ->parameters('service', third: 3, shared: 'id');
+
+        // Key order determines the order in which configured closures execute.
+        $this->assertSame(
+            ['first' => 1, 'shared' => 'id', 'second' => 2, 'third' => 3],
+            $definitions->allParametersFor(TestObject::class, '\\service', '\\target'),
+        );
+        $this->assertSame(
+            ['second' => 2, 'shared' => 'class', 'first' => 1],
+            $definitions->allParametersFor(TestObject::class, '\\' . TestObject::class, 'target'),
+        );
+    }
+
     public function testCallback(): void
     {
         $def = Definitions::create();

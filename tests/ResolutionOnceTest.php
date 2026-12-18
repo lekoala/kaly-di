@@ -24,6 +24,19 @@ use RuntimeException;
  */
 class ResolutionOnceTest extends TestCase
 {
+    public function testAliasesOfContainerInternalsAreNotAutowirable(): void
+    {
+        $container = new Container();
+        foreach ([Container::class, Definitions::class] as $class) {
+            $alias = 'ResolutionOnceAliasOf' . (new \ReflectionClass($class))->getShortName();
+            if (!class_exists($alias, false)) {
+                class_alias($class, $alias);
+            }
+            $this->assertFalse($container->has($alias));
+            $this->assertFalse($container->has('\\' . strtolower($alias)));
+        }
+    }
+
     public function testNullableMissingDependencyFallsBackToNull(): void
     {
         $consumer = (new Container())->get(ResolutionOnceNullableConsumer::class);
@@ -68,6 +81,9 @@ class ResolutionOnceTest extends TestCase
         $container = $definitions->createContainer();
 
         $direct = $container->get(TestInterface::class);
+        $this->assertTrue($container->has('alias'));
+        $this->assertSame($direct, $container->get('alias'));
+        $this->assertTrue($container->has('alias'));
         $this->assertSame($direct, $container->get('alias'));
         $this->assertSame($direct, $container->get('\\alias'));
         $this->assertSame('configured', $direct->getVal());

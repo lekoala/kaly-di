@@ -53,11 +53,12 @@ $families = $family === 'all' ? ['names', 'reflection', 'hierarchy'] : [$family]
 
 if (in_array('names', $families, true)) {
     $old = <<<'PHP'
-        $key = self::key($name);
-        if (array_key_exists($key, self::$names)) {
-            return self::$names[$key];
-        }
         $trimmed = ltrim($name, '\\');
+        $key = strtolower($trimmed);
+        $cached = self::$names[$key] ?? null;
+        if ($cached !== null) {
+            return $cached;
+        }
         if (!class_exists($trimmed) && !interface_exists($trimmed)) {
             return null;
         }
@@ -84,15 +85,14 @@ PHP;
 if (in_array('reflection', $families, true)) {
     $old = <<<'PHP'
         $key = self::key($class);
-        if (!array_key_exists($key, self::$reflection)) {
-            $refl = new ReflectionClass($class);
-            $constructor = $refl->getConstructor();
-            $params = $constructor ? $constructor->getParameters() : [];
-            self::$reflection[$key] = [$refl, $params];
+        /** @var array{ReflectionClass<T>, ReflectionParameter[]}|null $cached */
+        $cached = self::$reflection[$key] ?? null;
+        if ($cached !== null) {
+            return $cached;
         }
-
-        /** @var array{ReflectionClass<T>, ReflectionParameter[]} */
-        return self::$reflection[$key];
+        $refl = new ReflectionClass($class);
+        $params = $refl->getConstructor()?->getParameters() ?? [];
+        return self::$reflection[$key] = [$refl, $params];
 PHP;
     $new = <<<'PHP'
         // ABLATION: reflection cache bypassed.

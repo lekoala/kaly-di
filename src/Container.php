@@ -58,12 +58,11 @@ final class Container implements ContainerInterface
      */
     public function get(string $id): object
     {
-        // Fast path: configuration is snapshotted, so a cached instance implies has($id)
-        $cached = $this->instances[$id] ?? null;
-        if ($cached !== null) {
-            return $cached;
-        }
+        return $this->instances[$id] ?? $this->getUncached($id);
+    }
 
+    private function getUncached(string $id): object
+    {
         // If no entry exists, get($id) MUST throw a NotFoundExceptionInterface.
         // locate() is read-only but may autoload or reflect the id: any failure
         // there is normalized so get() only ever throws PSR-11 exceptions. A
@@ -205,12 +204,14 @@ final class Container implements ContainerInterface
      */
     public function has(string $id): bool
     {
-        return $this->locateEntry($id, []) !== null;
+        // The configuration snapshot cannot invalidate an existing instance.
+        return array_key_exists($id, $this->instances) || $this->locateEntry($id, []) !== null;
     }
 
     /**
-     * The canonical id owning the shared instance for $id, or null when no
-     * definition, alias target, convention or autowired class can provide it.
+     * Called after an exact instance miss. Returns the canonical id owning
+     * the shared instance for $id, or null if no definition, alias target,
+     * convention or autowired class can provide it.
      *
      * A cyclic alias chain reports existing configuration, like a constructor
      * cycle does: get() then fails explicitly in the circular guard instead of
@@ -221,11 +222,6 @@ final class Container implements ContainerInterface
      */
     private function locateEntry(string $id, array $seen): ?string
     {
-        // A cached instance implies availability. Configuration is snapshotted at
-        // construction, so this fast path can never disagree with the checks below.
-        if (array_key_exists($id, $this->instances)) {
-            return $id;
-        }
         if ($this->definitions->has($id)) {
             $canonical = DefinitionGuard::normalizeId($id);
         } else {
@@ -233,7 +229,7 @@ final class Container implements ContainerInterface
             if ($class === null) {
                 return null;
             }
-            if (array_key_exists($class, $this->instances)) {
+            if ($class !== $id && array_key_exists($class, $this->instances)) {
                 return $class;
             }
             if ($class === $id || !$this->definitions->has($class)) {
@@ -252,7 +248,7 @@ final class Container implements ContainerInterface
         // canonical class name, so case variants and class_alias() names cannot
         // bypass target validation.
         $target = $this->definitions->aliasFor($canonical);
-        if ($target === null) {
+        if ($target === null || array_key_exists($target, $this->instances)) {
             return $canonical;
         }
         if (array_key_exists($canonical, $seen)) {
